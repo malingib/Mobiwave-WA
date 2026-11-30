@@ -49,7 +49,9 @@ function detectMime(bytes: Uint8Array, filename: string): string | null {
   if (new TextDecoder().decode(bytes.slice(0, 4)) === "RIFF" && new TextDecoder().decode(bytes.slice(8, 12)) === "WAVE") return null;
   if (new TextDecoder().decode(bytes.slice(4, 8)) === "ftyp") {
     const ext = extensionOf(filename);
-    return ["m4a", "mp4"].includes(ext) ? (ext === "m4a" ? "audio/mp4" : "video/mp4") : "video/mp4";
+    if (ext === "m4a") return "audio/mp4";
+    if (ext === "3gp" || ext === "3gpp") return "video/3gpp";
+    return ext === "mp4" ? "video/mp4" : null;
   }
   if (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && [0x03, 0x05, 0x07].includes(bytes[2]) && [0x04, 0x06, 0x08].includes(bytes[3])) {
     const ext = extensionOf(filename);
