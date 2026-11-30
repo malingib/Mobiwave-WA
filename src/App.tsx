@@ -4,6 +4,7 @@ import {
   Activity, ArrowLeft, ArrowUpRight, Bell, Check, ChevronDown, ChevronRight, CreditCard,
   LayoutDashboard, LogOut, MessageCircle, Menu, Plus, RefreshCw, Search,
   Send, Settings2, ShieldCheck, Trash2, Users, UserRound, Settings as SettingsIcon, X, Zap, LoaderCircle, Eye, EyeOff, LockKeyhole, Mail, FileText,
+  Download, FileImage, FileVideo, FileAudio, FileSpreadsheet, FileArchive, File as FileIcon, AlertCircle,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { clearWorkspaceUiState, readWorkspaceUiState, withTimeout, writeWorkspaceUiState } from "./lib/runtime.js";
@@ -131,32 +132,62 @@ function campaignPreview(campaign: Campaign, template?: Template) {
   }
   return parts;
 }
+function formatMediaSize(bytes: number) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "";
+  if (bytes < 1024) return bytes + " B";
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
+  return (value < 10 ? value.toFixed(1) : Math.round(value)) + " " + units[unit];
+}
+function mediaExtension(name: string) {
+  const match = name.toLowerCase().match(/\.([a-z0-9]{1,10})$/);
+  return match?.[1] ?? "";
+}
+function mediaKind(type: string, mime: string, extension: string) {
+  const normalized = type.toLowerCase();
+  if (mime.startsWith("image/") || normalized === "image" || ["jpg", "jpeg", "png", "gif", "webp", "heic"].includes(extension)) return "image";
+  if (mime.startsWith("video/") || normalized === "video" || ["mp4", "3gp", "3gpp", "mov", "webm"].includes(extension)) return "video";
+  if (mime.startsWith("audio/") || normalized === "audio" || ["mp3", "m4a", "aac", "ogg", "opus", "amr", "wav"].includes(extension)) return "audio";
+  return "document";
+}
 function MessageMedia({ mediaId, type, filename, tenantId, userId }: { mediaId: string; type: string; filename?: string; tenantId: string; userId: string }) {
   const [source, setSource] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => () => { if (source) URL.revokeObjectURL(source); }, [source]);
+  const [progress, setProgress] = useState<{ loaded: number; total: number | null } | null>(null);
+  const [mimeType, setMimeType] = useState("");
+  const [fileSize, setFileSize] = useState(0);
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    abortRef.current?.abort();
+    if (source) URL.revokeObjectURL(source);
+  }, [source]);
 
   async function openMedia() {
     if (!supabase || loading || source) return;
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     setError("");
+    setProgress({ loaded: 0, total: null });
     try {
       const cacheKey = { tenantId, userId, mediaId };
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
-      const endpoint = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/meta-media`;
+      const endpoint = import.meta.env.VITE_SUPABASE_URL + "/functions/v1/meta-media";
       const requestHeaders = {
         Authorization: "Bearer " + session.access_token,
         apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
         "Content-Type": "application/json",
       };
-      // Re-authorize against the server on every open, including local-cache hits.
-      // This checks current tenant role, inbox entitlement and message ownership.
+      // Re-authorize on every open, including local cache hits.
       const authorization = await fetch(endpoint, {
         method: "POST",
         headers: requestHeaders,
         body: JSON.stringify({ tenant_id: tenantId, media_id: mediaId, authorize_only: true }),
+        signal: controller.signal,
       });
       if (!authorization.ok) {
         let detail = "You no longer have access to this workspace attachment.";
@@ -165,6 +196,9 @@ function MessageMedia({ mediaId, type, filename, tenantId, userId }: { mediaId: 
       }
       const cached = await import("./lib/mediaCache").then(({ getCachedMedia }) => getCachedMedia(cacheKey));
       if (cached) {
+        setMimeType(cached.type || "application/octet-stream");
+        setFileSize(cached.size);
+        setProgress({ loaded: cached.size, total: cached.size });
         setSource(URL.createObjectURL(cached));
         return;
       }
@@ -172,37 +206,76 @@ function MessageMedia({ mediaId, type, filename, tenantId, userId }: { mediaId: 
         method: "POST",
         headers: requestHeaders,
         body: JSON.stringify({ tenant_id: tenantId, media_id: mediaId, filename }),
+        signal: controller.signal,
       });
       if (!response.ok) {
         let detail = "Attachment could not be retrieved.";
         try { detail = (await response.json()).error || detail; } catch { /* retain generic message */ }
         throw new Error(detail);
       }
-      const blob = await response.blob();
-      if (!blob.size) throw new Error("Meta returned an empty attachment.");
-      const contentType = response.headers.get("content-type") || blob.type || "application/octet-stream";
-      const mediaBlob = blob.type ? blob : new Blob([blob], { type: contentType });
+      const contentType = (response.headers.get("content-type") || "application/octet-stream").split(";")[0].toLowerCase();
+      const totalHeader = Number(response.headers.get("content-length") || 0);
+      const maxBytes = 8 * 1024 * 1024;
+      if (totalHeader > maxBytes) throw new Error("This attachment exceeds the 8 MB download limit.");
+      if (!response.body) throw new Error("The attachment response did not contain a file.");
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let loaded = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          loaded += value.byteLength;
+          if (loaded > maxBytes) {
+            await reader.cancel();
+            throw new Error("This attachment exceeds the 8 MB download limit.");
+          }
+          chunks.push(value);
+          setProgress({ loaded, total: totalHeader > 0 ? totalHeader : null });
+        }
+      }
+      if (!loaded) throw new Error("Meta returned an empty attachment.");
+      const mediaBlob = new Blob(chunks, { type: contentType });
+      setMimeType(contentType);
+      setFileSize(mediaBlob.size);
+      setProgress({ loaded, total: totalHeader > 0 ? totalHeader : loaded });
       const { cacheMedia } = await import("./lib/mediaCache");
       await cacheMedia({ ...cacheKey, blob: mediaBlob });
       setSource(URL.createObjectURL(mediaBlob));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Attachment could not be retrieved.");
+      if (cause instanceof DOMException && cause.name === "AbortError") {
+        setError("Download cancelled.");
+      } else {
+        setError(cause instanceof Error ? cause.message : "Attachment could not be retrieved.");
+      }
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       setLoading(false);
     }
   }
 
-  const label = filename || (type === "image" ? "Image attachment" : type === "video" ? "Video attachment" : type === "audio" ? "Audio attachment" : "Document attachment");
-  if (source && type === "image") return <figure className="message-media-card"><img className="message-media-image" src={source} alt={label}/><figcaption>{label}</figcaption></figure>;
-  if (source && type === "video") return <div className="message-media-card"><video className="message-media-video" controls preload="metadata" playsInline src={source}/><small>{label}</small></div>;
-  if (source && type === "audio") return <div className="message-media-card"><audio controls preload="metadata" src={source}/><small>{label}</small></div>;
-  if (source) return <a className="message-media-download" href={source} download={filename || "WhatsApp attachment"} aria-label={`Download ${label}`}>Download · {label}</a>;
+  const label = filename?.trim() || (type === "image" ? "Image attachment" : type === "video" ? "Video attachment" : type === "audio" ? "Audio attachment" : "WhatsApp attachment");
+  const extension = mediaExtension(label);
+  const kind = mediaKind(type, mimeType, extension);
+  const sizeLabel = formatMediaSize(fileSize);
+  const progressPercent = progress?.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null;
+  const downloadLink = source ? <a className="message-media-icon-action" href={source} download={label === "WhatsApp attachment" ? "whatsapp-attachment" + (extension ? "." + extension : "") : label} aria-label={"Download " + label} title={"Download " + label}><Download size={17}/></a> : null;
+  const fileIcon = kind === "image" ? <FileImage size={22}/> : kind === "video" ? <FileVideo size={22}/> : kind === "audio" ? <FileAudio size={22}/> : ["xls", "xlsx", "csv"].includes(extension) ? <FileSpreadsheet size={22}/> : ["zip", "rar", "7z"].includes(extension) ? <FileArchive size={22}/> : ["pdf", "doc", "docx", "txt", "rtf", "ppt", "pptx"].includes(extension) ? <FileText size={22}/> : <FileIcon size={22}/>;
+
+  if (source && kind === "image") return <figure className="message-media-card"><div className="message-media-toolbar"><span>{label}</span>{downloadLink}</div><img className="message-media-image" src={source} alt={label}/>{sizeLabel && <figcaption>{sizeLabel}</figcaption>}</figure>;
+  if (source && kind === "video") return <div className="message-media-card"><div className="message-media-toolbar"><span>{label}</span>{downloadLink}</div><video className="message-media-video" controls preload="metadata" playsInline src={source}/>{sizeLabel && <small>{sizeLabel}</small>}</div>;
+  if (source && kind === "audio") return <div className="message-media-card"><div className="message-media-toolbar"><span>{label}</span>{downloadLink}</div><audio controls preload="metadata" src={source}/>{sizeLabel && <small>{sizeLabel}</small>}</div>;
+  if (source) return <div className="message-media-file"><span className="message-media-file-icon">{fileIcon}</span><span className="message-media-file-copy"><strong>{label}</strong><small>{(extension ? extension.toUpperCase() + " · " : "Document · ") + (sizeLabel || "Ready to download")}</small></span>{downloadLink}</div>;
+
   return <div className="message-media-placeholder" aria-busy={loading}>
-    <div className="message-media-description"><strong>{label}</strong><small>{type === "image" ? "Image" : type === "video" ? "Video" : type === "audio" ? "Audio" : "File"} shared in this conversation</small></div>
-    <button type="button" className="secondary-button compact" onClick={() => void openMedia()} disabled={loading}>
-      {loading ? "Loading attachment…" : error ? "Try again" : type === "image" ? "View image" : type === "audio" ? "Play audio" : type === "video" ? "Play video" : "Download file"}
-    </button>
-    {error && <small className="media-error" role="alert">{error}</small>}
+    <span className="message-media-file-icon">{fileIcon}</span>
+    <div className="message-media-description"><strong>{label}</strong><small>{kind === "image" ? "Image" : kind === "video" ? "Video" : kind === "audio" ? "Audio" : (extension ? extension.toUpperCase() + " document" : "File")} · shared in this conversation</small></div>
+    {loading ? <div className="message-media-transfer" role="status" aria-live="polite">
+      <div className="message-media-transfer-copy"><LoaderCircle size={14} className="media-spin"/><span>{progressPercent === null ? "Loading attachment…" : "Downloading… " + progressPercent + "%"}</span><button type="button" onClick={() => abortRef.current?.abort()} aria-label="Cancel download" title="Cancel download"><X size={14}/></button></div>
+      <div className={"message-media-progress" + (progressPercent === null ? " indeterminate" : "")} role="progressbar" aria-label="Attachment download progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent ?? undefined}><span style={progressPercent === null ? undefined : { width: progressPercent + "%" }}/></div>
+      {progress?.loaded ? <small>{formatMediaSize(progress.loaded)}{progress.total ? " of " + formatMediaSize(progress.total) : " received"}</small> : null}
+    </div> : <button type="button" className="message-media-icon-action" onClick={() => void openMedia()} aria-label={error ? "Retry download " + label : kind === "image" ? "View " + label : kind === "audio" ? "Play " + label : kind === "video" ? "Play " + label : "Download " + label} title={error ? "Retry" : kind === "image" ? "View image" : kind === "audio" ? "Play audio" : kind === "video" ? "Play video" : "Download file"}><Download size={17}/></button>}
+    {error && <small className="media-error" role="alert"><AlertCircle size={13}/>{error}</small>}
   </div>;
 }
 function planStateLabel(plan: TenantPlan | null) {
