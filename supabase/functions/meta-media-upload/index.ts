@@ -129,6 +129,7 @@ Deno.serve(async (request) => {
     const bytes = new Uint8Array(await fileValue.arrayBuffer());
     const mime = detectMime(bytes, fileValue.name);
     if (!mime || !MIME_EXTENSIONS[mime]) return json({ error: "This file type is not supported. Use a supported image, video, audio or document format." }, 415);
+    if (mime.startsWith("image/") && fileValue.size > 5 * 1024 * 1024) return json({ error: "WhatsApp images must not exceed 5 MB." }, 413);
     const extension = extensionOf(fileValue.name);
     if (!MIME_EXTENSIONS[mime].includes(extension)) return json({ error: "The filename extension does not match the detected file type." }, 415);
     const declaredMime = fileValue.type.toLowerCase().split(";")[0];
