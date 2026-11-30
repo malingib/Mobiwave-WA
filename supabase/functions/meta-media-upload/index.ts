@@ -1,5 +1,6 @@
 import { checkTenantFeature, requireUser, requireTenantRole, checkSendAccess } from "../_shared/auth.ts";
 import { decryptToken } from "../_shared/meta.ts";
+import { signMediaUploadToken } from "../_shared/media-upload-token.ts";
 import { corsHeaders, json, errorMessage } from "../_shared/cors.ts";
 
 const GRAPH_VERSION = Deno.env.get("META_GRAPH_VERSION") || "v23.0";
@@ -168,7 +169,9 @@ Deno.serve(async (request) => {
       console.error("Meta media upload rejected", { status: response.status, code: result?.error?.code ?? null });
       return json({ error: "Meta could not accept this attachment. Check the WhatsApp connection and supported file format." }, 502);
     }
-    return json({ ok: true, media_id: result.id, mime_type: mime, filename: safeFilename(fileValue.name), file_size: fileValue.size });
+    const messageType = mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : "document";
+    const mediaToken = await signMediaUploadToken({ tenant_id: tenantId, media_id: result.id, message_type: messageType });
+    return json({ ok: true, media_id: result.id, media_token: mediaToken, message_type: messageType, mime_type: mime, filename: safeFilename(fileValue.name), file_size: fileValue.size });
   } catch (error) {
     const message = errorMessage(error);
     console.error("meta-media-upload failed", { stage, error: message });
