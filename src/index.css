@@ -1290,7 +1290,7 @@
     width: min(100%, 440px);
     min-width: 0;
   }
-  .message-media-placeholder { flex-direction: row; align-items: center; gap: .75rem; }
+  .message-media-placeholder { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .75rem; }
   .message-media-file-icon {
     display: inline-flex; flex: 0 0 2.5rem; width: 2.5rem; height: 2.5rem;
     align-items: center; justify-content: center; border-radius: 8px;
