@@ -5048,7 +5048,8 @@
     position: absolute;
     z-index: 2;
     left: .45rem;
-    bottom: 2.35rem;
+    top: .45rem;
+    bottom: auto;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -5093,5 +5094,14 @@
   .app-shell .composer-selected-file > button { display: inline-flex; flex: none; }
   @media (max-width: 1023px) {
     .app-shell > aside.sidebar-collapsed { width: min(290px, calc(100vw - 3rem)); flex-basis: auto; }
+  }
+}
+
+
+/* Keep the desktop collapse width above Tailwind's base sidebar width utility. */
+@media (min-width: 1024px) {
+  .app-shell > aside.workspace-sidebar.sidebar-collapsed {
+    width: 76px;
+    flex-basis: 76px;
   }
 }
