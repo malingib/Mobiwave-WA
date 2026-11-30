@@ -1695,8 +1695,8 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
       ref={(node) => { navRef.current = node; if (node) node.inert = !desktopNav && !mobileNavOpen; }}
       className={
         "workspace-sidebar fixed inset-y-0 left-0 z-40 flex h-dvh w-[250px] shrink-0 flex-col border-r border-hairline bg-surface transition-[width,transform] duration-200 ease-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 " +
-        (mobileNavOpen ? "translate-x-0 shadow-raised" : "-translate-x-full") +
-        (desktopNavCollapsed ? " sidebar-collapsed" : "")
+        (desktopNavCollapsed ? "lg:w-[76px] lg:basis-[76px] sidebar-collapsed" : "") +
+        (mobileNavOpen ? "translate-x-0 shadow-raised" : "-translate-x-full")
       }
     >
       <div className="sidebar-brand-row flex items-center justify-between gap-2 px-5 pb-3 pt-5">
