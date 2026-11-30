@@ -4977,3 +4977,51 @@
     .app-shell .conversation-list, .app-shell .chat-panel { height: auto; min-height: 26rem; }
   }
 }
+
+
+/* Collapsible desktop workspace navigation */
+@media (min-width: 1024px) {
+  .app-shell.sidebar-collapsed > aside { width: 76px !important; }
+  .app-shell.sidebar-collapsed > aside > div:first-child { justify-content: center; padding-inline: .75rem; }
+  .app-shell.sidebar-collapsed > aside > div:first-child > a,
+  .app-shell.sidebar-collapsed > aside > div:first-child .brand,
+  .app-shell.sidebar-collapsed > aside > div:first-child [data-brand] { display: none !important; }
+  .app-shell.sidebar-collapsed > aside > div:nth-child(2) { padding-inline: .75rem; }
+  .app-shell.sidebar-collapsed > aside > div:nth-child(2) > div { justify-content: center; padding: .45rem; }
+  .app-shell.sidebar-collapsed > aside > div:nth-child(2) > div > :not(:first-child) { display: none !important; }
+  .app-shell.sidebar-collapsed > aside nav { padding-inline: .75rem; }
+  .app-shell.sidebar-collapsed > aside .nav-heading { display: none; }
+  .app-shell.sidebar-collapsed > aside .nav-item { justify-content: center; padding-inline: .5rem; }
+  .app-shell.sidebar-collapsed > aside .nav-item > span:not(.nav-count) { display: none; }
+  .app-shell.sidebar-collapsed > aside .nav-item > svg:last-child { display: none; }
+  .app-shell.sidebar-collapsed > aside .nav-count { position: absolute; top: 2px; right: 2px; min-width: 15px; height: 15px; padding-inline: 3px; font-size: 9px; }
+  .app-shell.sidebar-collapsed > aside > div:last-child { padding-inline: .75rem; }
+  .app-shell.sidebar-collapsed > aside > div:last-child .upgrade-card,
+  .app-shell.sidebar-collapsed > aside > div:last-child .platform-console-link span,
+  .app-shell.sidebar-collapsed > aside > div:last-child .platform-console-link > svg:last-child,
+  .app-shell.sidebar-collapsed > aside > div:last-child > div > div:nth-child(2) { display: none !important; }
+  .app-shell.sidebar-collapsed > aside > div:last-child > div { justify-content: center; padding: .45rem; }
+  .app-shell.sidebar-collapsed > aside > div:last-child > div > button { margin: 0; }
+}
+
+/* Attachment control lives inside the reply field; file status stays below it. */
+.chat-reply-body { position: relative; }
+.chat-reply-body textarea { padding-left: 2.8rem !important; }
+.chat-attach-trigger {
+  position: absolute;
+  left: .45rem;
+  bottom: 2.05rem;
+  z-index: 1;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 7px;
+  color: #667085;
+  background: transparent;
+}
+.chat-attach-trigger:hover:not(:disabled) { color: #5955d1; background: #f2f2ff; }
+.chat-attach-trigger:disabled { opacity: .45; cursor: not-allowed; }
+.chat-attachment-row { align-items: center; min-height: 0; }
+.chat-attachment-row:empty { display: none; }
+@media (max-width: 640px) {
+  .chat-attach-trigger { left: .35rem; bottom: 2.1rem; }
+}
