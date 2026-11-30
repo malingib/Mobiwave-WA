@@ -61,7 +61,7 @@ Deno.serve(async (request) => {
     if (messageError) throw new Error("Attachment authorization could not be verified.");
     if (!message) return json({ error: "Attachment not found in this workspace." }, 404);
     if (body.authorize_only === true) {
-      return json({ authorized: true }, 200, { ...corsHeaders, "Cache-Control": "private, no-store", "Vary": "Authorization" });
+      return json({ authorized: true }, 200);
     }
     const { data: integration, error: integrationError } = await auth.admin.from("meta_integrations").select("encrypted_access_token").eq("tenant_id", tenantId).eq("enabled", true).maybeSingle();
     if (integrationError) throw new Error("WhatsApp connection could not be verified.");
