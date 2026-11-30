@@ -4983,9 +4983,7 @@
 @media (min-width: 1024px) {
   .app-shell.sidebar-collapsed > aside { width: 76px !important; }
   .app-shell.sidebar-collapsed > aside > div:first-child { justify-content: center; padding-inline: .75rem; }
-  .app-shell.sidebar-collapsed > aside > div:first-child > a,
-  .app-shell.sidebar-collapsed > aside > div:first-child .brand,
-  .app-shell.sidebar-collapsed > aside > div:first-child [data-brand] { display: none !important; }
+  .app-shell.sidebar-collapsed > aside > div:first-child .sidebar-brand { display: none !important; }
   .app-shell.sidebar-collapsed > aside > div:nth-child(2) { padding-inline: .75rem; }
   .app-shell.sidebar-collapsed > aside > div:nth-child(2) > div { justify-content: center; padding: .45rem; }
   .app-shell.sidebar-collapsed > aside > div:nth-child(2) > div > :not(:first-child) { display: none !important; }
