@@ -4,7 +4,7 @@ import {
   Activity, ArrowLeft, ArrowUpRight, Bell, Check, ChevronDown, ChevronRight, CreditCard,
   LayoutDashboard, LogOut, MessageCircle, Menu, Plus, RefreshCw, Search,
   Send, Settings2, ShieldCheck, Trash2, Users, UserRound, Settings as SettingsIcon, X, Zap, LoaderCircle, Eye, EyeOff, LockKeyhole, Mail, FileText,
-  Download, FileImage, FileVideo, FileAudio, FileSpreadsheet, FileArchive, File as FileIcon, AlertCircle, Paperclip,
+  Download, FileImage, FileVideo, FileAudio, FileSpreadsheet, FileArchive, File as FileIcon, AlertCircle, Paperclip, PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { clearWorkspaceUiState, readWorkspaceUiState, withTimeout, writeWorkspaceUiState } from "./lib/runtime.js";
@@ -402,6 +402,12 @@ export default function App() {
   const [metaAllowance, setMetaAllowance] = useState<MetaAllowance | null>(null);
   const [platformRole, setPlatformRole] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [desktopNavCollapsed, setDesktopNavCollapsed] = useState(() => {
+    try { return window.localStorage.getItem("mobiwave:sidebar-collapsed") === "true"; } catch { return false; }
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem("mobiwave:sidebar-collapsed", String(desktopNavCollapsed)); } catch { /* optional preference */ }
+  }, [desktopNavCollapsed]);
   const [alertsDropdownOpen, setAlertsDropdownOpen] = useState(false);
   // The URL is the source of truth for which screen is open. `routeVersion`
   // is bumped on pushState and popstate so the memo re-reads location.
@@ -1688,12 +1694,17 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
       id="primary-navigation"
       ref={(node) => { navRef.current = node; if (node) node.inert = !desktopNav && !mobileNavOpen; }}
       className={
-        "fixed inset-y-0 left-0 z-40 flex h-dvh w-[250px] shrink-0 flex-col border-r border-hairline bg-surface transition-transform duration-200 ease-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 " +
-        (mobileNavOpen ? "translate-x-0 shadow-raised" : "-translate-x-full")
+        "workspace-sidebar fixed inset-y-0 left-0 z-40 flex h-dvh w-[250px] shrink-0 flex-col border-r border-hairline bg-surface transition-[width,transform] duration-200 ease-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 " +
+        (mobileNavOpen ? "translate-x-0 shadow-raised" : "-translate-x-full") +
+        (desktopNavCollapsed ? " sidebar-collapsed" : "")
       }
     >
-      <div className="flex items-center justify-between gap-2 px-5 pb-3 pt-5">
-        <Brand />
+      <div className="sidebar-brand-row flex items-center justify-between gap-2 px-5 pb-3 pt-5">
+        <span className="sidebar-compact-mark" aria-hidden="true">MW</span>
+        <div className="sidebar-full-brand"><Brand /></div>
+        <button type="button" className="icon-btn sidebar-collapse-toggle hidden lg:inline-flex" aria-label={desktopNavCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-pressed={desktopNavCollapsed} title={desktopNavCollapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setDesktopNavCollapsed((collapsed) => !collapsed)}>
+          {desktopNavCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+        </button>
         <button type="button" className="icon-btn lg:hidden" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)}>
           <X size={17} />
         </button>
@@ -1743,7 +1754,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
                 aria-label={item.label}
                 aria-current={view === item.label ? "page" : undefined}
                 aria-disabled={!available}
-                title={available ? undefined : `${item.label} is not included in this active tier`}
+                title={!available ? `${item.label} is not included in this active tier` : desktopNavCollapsed ? item.label : undefined}
                 onClick={() => {
                   if (!available) { setNotice(`${item.label} is not included in this workspace’s active tier.`); return; }
                   goTo(item.label);
