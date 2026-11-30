@@ -5105,3 +5105,43 @@
     flex-basis: 76px;
   }
 }
+
+/* Collapsed navigation: preserve the actual Lucide glyphs, not just the
+   button hit-area. Keep each item a compact, centered icon target. */
+@media (min-width: 1024px) {
+  .app-shell > aside.workspace-sidebar.sidebar-collapsed nav {
+    padding-inline: .5rem;
+  }
+  .app-shell > aside.workspace-sidebar.sidebar-collapsed nav .nav-item {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.65rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    padding: .55rem 0;
+    overflow: visible;
+  }
+  .app-shell > aside.workspace-sidebar.sidebar-collapsed nav .nav-item > svg:first-child {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    width: 19px;
+    height: 19px;
+    min-width: 19px;
+    flex: 0 0 19px;
+    margin: 0;
+  }
+  .app-shell > aside.workspace-sidebar.sidebar-collapsed nav .nav-item > span:not(.nav-count) {
+    display: none !important;
+  }
+  .app-shell > aside.workspace-sidebar.sidebar-collapsed nav .nav-item > svg.ml-auto {
+    display: none !important;
+  }
+  .app-shell > aside.workspace-sidebar.sidebar-collapsed nav .nav-item .nav-count {
+    top: -.1rem;
+    right: -.15rem;
+  }
+}
