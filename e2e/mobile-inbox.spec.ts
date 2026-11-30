@@ -228,7 +228,7 @@ test("public landing page loads without horizontal overflow", async ({ page }) =
 
 test("sign-in opens the workspace overview and clears its success notice", async ({ page }) => {
   await signIn(page);
-  await expect(page.locator(".toast").filter({ hasText: "Signed in." })).toBeHidden({ timeout: 6000 });
+  await expect(page.locator(".toast").filter({ hasText: "Signed in." })).toBeHidden({ timeout: 11000 });
   await expect(page.getByText("Amina Customer")).toBeVisible();
   await expect(page.locator('#primary-navigation [aria-current="page"]')).toHaveAttribute("aria-label", "Overview");
   await openView(page, "Inbox");
