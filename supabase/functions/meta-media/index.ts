@@ -10,7 +10,11 @@ const allowedTypes = new Set([
   "video/mp4", "video/3gpp",
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/msword", "text/plain", "application/octet-stream",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.ms-excel", "application/vnd.ms-powerpoint",
+  "application/msword", "text/plain", "text/csv", "application/rtf",
+  "application/octet-stream",
 ]);
 
 function isMetaMediaUrl(value: string): URL | null {
@@ -56,6 +60,9 @@ Deno.serve(async (request) => {
     const { data: message, error: messageError } = await auth.admin.from("messages").select("id").eq("tenant_id", tenantId).contains("metadata", { media_id: mediaId }).maybeSingle();
     if (messageError) throw new Error("Attachment authorization could not be verified.");
     if (!message) return json({ error: "Attachment not found in this workspace." }, 404);
+    if (body.authorize_only === true) {
+      return json({ authorized: true }, 200);
+    }
     const { data: integration, error: integrationError } = await auth.admin.from("meta_integrations").select("encrypted_access_token").eq("tenant_id", tenantId).eq("enabled", true).maybeSingle();
     if (integrationError) throw new Error("WhatsApp connection could not be verified.");
     if (!integration?.encrypted_access_token) return json({ error: "WhatsApp is not connected." }, 409);

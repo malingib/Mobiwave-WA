@@ -1252,10 +1252,29 @@
   .chat-reply textarea:focus { outline: none; border-color: var(--color-brand-400); box-shadow: 0 0 0 3px rgba(89, 85, 209, 0.12); }
   .read-only-inbox { padding: 1.1rem; font-size: 0.8125rem; color: var(--color-text-muted); }
 
-  .media-error { font-size: 12.5px; color: var(--color-danger); }
+  .media-error { display: block; font-size: 12.5px; color: var(--color-danger); }
   .media-loading { font-size: 12.5px; color: var(--color-text-faint); }
-  .message-media-image { max-width: 100%; border-radius: 0.75rem; margin-top: 0.4rem; }
-  .message-media-video { max-width: 100%; border-radius: 0.75rem; margin-top: 0.4rem; }
+  .message-media-placeholder, .message-media-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.55rem;
+    max-width: min(100%, 420px);
+    margin-top: 0.45rem;
+    padding: 0.7rem;
+    border: 1px solid var(--color-hairline);
+    border-radius: 0.8rem;
+    background: var(--color-surface);
+  }
+  .message-media-description { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+  .message-media-description strong { overflow-wrap: anywhere; font-size: 0.82rem; font-weight: 600; color: var(--color-text); }
+  .message-media-description small, .message-media-card small, .message-media-card figcaption {
+    max-width: 100%; overflow-wrap: anywhere; font-size: 0.72rem; color: var(--color-text-muted);
+  }
+  .message-media-card figure { margin: 0; }
+  .message-media-image { display: block; max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 0.55rem; }
+  .message-media-video { display: block; width: 100%; max-width: 380px; max-height: 360px; border-radius: 0.55rem; background: #111; }
+  .message-media-card audio { display: block; width: min(100%, 360px); }
   .message-media-download {
     display: inline-flex;
     margin-top: 0.4rem;
