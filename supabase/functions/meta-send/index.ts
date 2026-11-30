@@ -84,7 +84,7 @@ Deno.serve(async (request) => {
         if (type === "image" || type === "video" || type === "document") {
           if (media.caption) mediaPayload.caption = String(media.caption).slice(0, 1024);
         }
-        if (type === "document" && media.filename) mediaPayload.filename = String(media.filename).replace(/[\\\\/\\r\\n]/g, "_").slice(0, 180);
+                if (type === "document" && media.filename) mediaPayload.filename = String(media.filename).replaceAll(String.fromCharCode(13), "_").replaceAll(String.fromCharCode(10), "_").replaceAll("/", "_").replaceAll(String.fromCharCode(92), "_").slice(0, 180);
         payload = { messaging_product: "whatsapp", to: to.replace("+", ""), type, [type]: mediaPayload };
       }
     }
