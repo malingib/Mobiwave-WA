@@ -5009,9 +5009,8 @@
   .app-shell > aside.sidebar-collapsed .sidebar-compact-mark { display: inline-flex; }
   .app-shell > aside.sidebar-collapsed .sidebar-brand-row .sidebar-collapse-toggle { margin-left: auto; }
   .app-shell > aside.sidebar-collapsed .sidebar-brand-row { position: relative; }
-  .app-shell > aside.sidebar-collapsed .sidebar-brand-row .sidebar-compact-mark { display: none; }
   .app-shell > aside.sidebar-collapsed .sidebar-brand-row .sidebar-full-brand { display: none; }
-  .app-shell > aside.sidebar-collapsed .sidebar-brand-row { justify-content: center; }
+  .app-shell > aside.sidebar-collapsed .sidebar-brand-row { justify-content: space-between; }
   .app-shell > aside.sidebar-collapsed .sidebar-brand-row .sidebar-collapse-toggle { margin: 0; }
   .app-shell > aside.sidebar-collapsed > div:nth-child(2) { padding-inline: .55rem; }
   .app-shell > aside.sidebar-collapsed > div:nth-child(2) > div { justify-content: center; padding: .45rem; }
