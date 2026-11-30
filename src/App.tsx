@@ -1338,6 +1338,7 @@ export default function App() {
     if (!conversation?.contacts?.phone_e164) { setNotice("Contact phone number not found."); return; }
     const messageText = replyText.trim();
     let mediaId = uploadedMediaId;
+    let mediaToken = uploadedMediaToken;
     const mediaType = selectedFile ? mediaKind("", selectedFile.type, mediaExtension(selectedFile.name)) : "";
     setBusy(true);
     try {
@@ -1373,7 +1374,8 @@ export default function App() {
         });
         mediaId = uploaded.media_id;
         setUploadedMediaId(mediaId);
-        setUploadedMediaToken(uploaded.media_token);
+        mediaToken = uploaded.media_token;
+        setUploadedMediaToken(mediaToken);
         try {
           sessionStorage.setItem("mobiwave:uploaded-media:" + tenantId + ":" + selectedConversation + ":" + selectedFile.name + ":" + selectedFile.size + ":" + selectedFile.lastModified, JSON.stringify({ media_id: mediaId, media_token: uploaded.media_token }));
         } catch { /* uploaded ID remains available in page state */ }
@@ -1397,7 +1399,7 @@ export default function App() {
       const requestBody: Record<string, unknown> = selectedFile
         ? {
             tenant_id: tenantId, to: conversation.contacts.phone_e164, type: mediaType,
-            [mediaType]: { id: mediaId, token: uploadedMediaToken || undefined, ...(messageText ? { caption: messageText } : {}), ...(mediaType === "document" ? { filename: selectedFile.name } : {}) },
+            [mediaType]: { id: mediaId, token: mediaToken || undefined, ...(messageText ? { caption: messageText } : {}), ...(mediaType === "document" ? { filename: selectedFile.name } : {}) },
             idempotency_key: idempotencyKey,
           }
         : { tenant_id: tenantId, to: conversation.contacts.phone_e164, type: "text", text: messageText, idempotency_key: idempotencyKey };
