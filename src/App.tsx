@@ -4,7 +4,7 @@ import {
   Activity, ArrowLeft, ArrowUpRight, Bell, Check, ChevronDown, ChevronRight, CreditCard,
   LayoutDashboard, LogOut, MessageCircle, Menu, Plus, RefreshCw, Search,
   Send, Settings2, ShieldCheck, Trash2, Users, UserRound, Settings as SettingsIcon, X, Zap, LoaderCircle, Eye, EyeOff, LockKeyhole, Mail, FileText,
-  Download, FileImage, FileVideo, FileAudio, FileSpreadsheet, FileArchive, File as FileIcon, AlertCircle, Paperclip,
+  Download, FileImage, FileVideo, FileAudio, FileSpreadsheet, FileArchive, File as FileIcon, AlertCircle, Paperclip, PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { clearWorkspaceUiState, readWorkspaceUiState, withTimeout, writeWorkspaceUiState } from "./lib/runtime.js";
@@ -402,6 +402,12 @@ export default function App() {
   const [metaAllowance, setMetaAllowance] = useState<MetaAllowance | null>(null);
   const [platformRole, setPlatformRole] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [desktopNavCollapsed, setDesktopNavCollapsed] = useState(() => {
+    try { return window.localStorage.getItem("mobiwave:sidebar-collapsed") === "true"; } catch { return false; }
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem("mobiwave:sidebar-collapsed", String(desktopNavCollapsed)); } catch { /* optional preference */ }
+  }, [desktopNavCollapsed]);
   const [alertsDropdownOpen, setAlertsDropdownOpen] = useState(false);
   // The URL is the source of truth for which screen is open. `routeVersion`
   // is bumped on pushState and popstate so the memo re-reads location.
@@ -1688,12 +1694,17 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
       id="primary-navigation"
       ref={(node) => { navRef.current = node; if (node) node.inert = !desktopNav && !mobileNavOpen; }}
       className={
-        "fixed inset-y-0 left-0 z-40 flex h-dvh w-[250px] shrink-0 flex-col border-r border-hairline bg-surface transition-transform duration-200 ease-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 " +
-        (mobileNavOpen ? "translate-x-0 shadow-raised" : "-translate-x-full")
+        "workspace-sidebar fixed inset-y-0 left-0 z-40 flex h-dvh w-[250px] shrink-0 flex-col border-r border-hairline bg-surface transition-[width,transform] duration-200 ease-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 " +
+        (mobileNavOpen ? "translate-x-0 shadow-raised" : "-translate-x-full") +
+        (desktopNavCollapsed ? " sidebar-collapsed" : "")
       }
     >
-      <div className="flex items-center justify-between gap-2 px-5 pb-3 pt-5">
-        <Brand />
+      <div className="sidebar-brand-row flex items-center justify-between gap-2 px-5 pb-3 pt-5">
+        <span className="sidebar-compact-mark" aria-hidden="true">MW</span>
+        <div className="sidebar-full-brand"><Brand /></div>
+        <button type="button" className="icon-btn sidebar-collapse-toggle hidden lg:inline-flex" aria-label={desktopNavCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-pressed={desktopNavCollapsed} title={desktopNavCollapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setDesktopNavCollapsed((collapsed) => !collapsed)}>
+          {desktopNavCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+        </button>
         <button type="button" className="icon-btn lg:hidden" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)}>
           <X size={17} />
         </button>
@@ -1743,7 +1754,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
                 aria-label={item.label}
                 aria-current={view === item.label ? "page" : undefined}
                 aria-disabled={!available}
-                title={available ? undefined : `${item.label} is not included in this active tier`}
+                title={!available ? `${item.label} is not included in this active tier` : desktopNavCollapsed ? item.label : undefined}
                 onClick={() => {
                   if (!available) { setNotice(`${item.label} is not included in this workspace’s active tier.`); return; }
                   goTo(item.label);
@@ -2027,15 +2038,17 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
               <div className="chat-header"><button type="button" className="inbox-back-button" onClick={()=>setSelectedConversation("")}><ArrowLeft size={16}/> Conversations</button><div className="chat-contact-heading"><strong>{conversations.find(c=>c.id===selectedConversation)?.contacts?.display_name||conversations.find(c=>c.id===selectedConversation)?.contacts?.phone_e164}</strong><span>{conversations.find(c=>c.id===selectedConversation)?.contacts?.phone_e164}</span></div>{(()=>{const c=conversations.find(x=>x.id===selectedConversation);return c?<div className="chat-head-actions"><span className={"chat-status is-"+c.status}>{c.status}</span>{(isAdmin||activeTenant?.role==="agent")&&<label className="assignment-control"><span>Assigned to</span><select aria-label="Assign conversation" value={c.assigned_to||""} onChange={e=>void assignConversation(c,e.target.value)}><option value="">Unassigned</option>{teamMembers.map(member=><option key={member.user_id} value={member.user_id}>{member.name}</option>)}</select></label>}{canAgent&&c.status!=="resolved"&&<button className="secondary-button compact" onClick={()=>void resolveConversation(c)}>Resolve</button>}</div>:null})()}</div>
               <div ref={chatMessagesRef} className="chat-messages" role="log" aria-label="Conversation messages" aria-live="polite" aria-relevant="additions text">{messageHasMore&&<button type="button" className="secondary-button compact" onClick={()=>void loadOlderMessages()} disabled={loadingOlderMessages}>{loadingOlderMessages?"Loading earlier messages…":"Load earlier messages"}</button>}{messages.length===0?<div className="chat-empty"><MessageCircle size={22}/><strong>No messages yet</strong><span>Incoming and outgoing WhatsApp messages will appear here.</span></div>:messages.map(m=><div key={m.id} className={m.is_note?"message-bubble internal-note":m.direction==="outbound"?"message-bubble outbound":"message-bubble inbound"}>{m.body&&<p>{m.body}</p>}{m.media_id&&m.message_type&&<MessageMedia mediaId={m.media_id} type={m.message_type} filename={m.filename} tenantId={tenantId} userId={user?.id ?? ""}/>}<small>{m.is_note?"Internal note · "+(m.author_id===user?.id?"You":"Teammate"):m.actor_type}{m.status?" · "+m.status:""} · {new Date(m.created_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</small></div>)}</div>
               {canAgent?<><div className="composer-tabs"><button type="button" className={composerMode==="reply"?"active":""} onClick={()=>setComposerMode("reply")}>Reply</button><button type="button" className={composerMode==="note"?"active":""} onClick={()=>{setComposerMode("note");setSelectedFile(null);setUploadedMediaId("");setUploadedMediaToken("");setUploadProgress(null);}}>Internal note</button></div><form className="chat-reply" onSubmit={sendReply}>
-                {composerMode==="reply"&&<div className="chat-attachment-row">
-                  <input ref={fileInputRef} type="file" hidden accept="image/jpeg,image/png,video/mp4,video/3gpp,audio/ogg,audio/mpeg,audio/mp4,audio/aac,audio/amr,application/pdf,text/plain,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={event=>{const file=event.target.files?.[0]??null;if(file&&file.size>8*1024*1024){setNotice("File exceeds the 8 MB upload limit.");setSelectedFile(null);setUploadedMediaId("");setUploadedMediaToken("");}else{setSelectedFile(file);let cachedId="",cachedToken="";if(file){try{const cached=JSON.parse(sessionStorage.getItem("mobiwave:uploaded-media:"+tenantId+":"+selectedConversation+":"+file.name+":"+file.size+":"+file.lastModified)??"null");if(cached&&typeof cached.media_id==="string"&&typeof cached.media_token==="string"){cachedId=cached.media_id;cachedToken=cached.media_token;}}catch{/* optional session cache */}}setUploadedMediaId(cachedId);setUploadedMediaToken(cachedToken);setUploadProgress(null);}event.target.value="";}}/>
-                  <button type="button" className="secondary-button compact" onClick={()=>fileInputRef.current?.click()} disabled={busy}><Paperclip size={14}/> Attach file</button>
-                  {selectedFile&&<span className="muted small">{selectedFile.name} · {formatMediaSize(selectedFile.size)}</span>}
-                  {selectedFile&&<button type="button" className="icon-button" aria-label="Remove attachment" onClick={()=>{uploadXhrRef.current?.abort();if(selectedFile){try{sessionStorage.removeItem("mobiwave:uploaded-media:"+tenantId+":"+selectedConversation+":"+selectedFile.name+":"+selectedFile.size+":"+selectedFile.lastModified);}catch{/* optional */}}setSelectedFile(null);setUploadedMediaId("");setUploadedMediaToken("");setUploadProgress(null);}} disabled={busy}><X size={14}/></button>}
-                  {uploadProgress!==null&&<span className="muted small" role="status">{uploadProgress===100?"Uploaded · sending":"Uploading "+uploadProgress+"%"}</span>}
-                  {busy&&uploadXhrRef.current&&<button type="button" className="secondary-button compact" onClick={()=>uploadXhrRef.current?.abort()}>Cancel upload</button>}
-                </div>}
-                <div className="chat-reply-body"><textarea aria-label={composerMode==="note"?"Internal note":"Message reply"} value={replyText} onChange={e=>setReplyText(e.target.value)} placeholder={composerMode==="note"?"Write a note for your team…":"Reply within the 24-hour service window…"} required={!selectedFile}/><small className="composer-hint">{composerMode==="note"?"Private note · only your team can see this.":"Official Cloud API · replies require an open 24-hour service window."}<span>{replyText.length}</span></small></div>
+                <div className="chat-reply-body">
+                  {composerMode==="reply"&&<div className="chat-attachment-row">
+                    <input ref={fileInputRef} type="file" hidden accept="image/jpeg,image/png,video/mp4,video/3gpp,audio/ogg,audio/mpeg,audio/mp4,audio/aac,audio/amr,application/pdf,text/plain,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={event=>{const file=event.target.files?.[0]??null;if(file&&file.size>8*1024*1024){setNotice("File exceeds the 8 MB upload limit.");setSelectedFile(null);setUploadedMediaId("");setUploadedMediaToken("");}else{setSelectedFile(file);let cachedId="",cachedToken="";if(file){try{const cached=JSON.parse(sessionStorage.getItem("mobiwave:uploaded-media:"+tenantId+":"+selectedConversation+":"+file.name+":"+file.size+":"+file.lastModified)??"null");if(cached&&typeof cached.media_id==="string"&&typeof cached.media_token==="string"){cachedId=cached.media_id;cachedToken=cached.media_token;}}catch{/* optional session cache */}}setUploadedMediaId(cachedId);setUploadedMediaToken(cachedToken);setUploadProgress(null);}event.target.value="";}}/>
+                    <button type="button" className="composer-attach-button" onClick={()=>fileInputRef.current?.click()} disabled={busy} aria-label="Attach file" title="Attach file"><Paperclip size={17}/></button>
+                    {selectedFile&&<span className="composer-selected-file">{selectedFile.name} · {formatMediaSize(selectedFile.size)}<button type="button" className="icon-button" aria-label="Remove attachment" onClick={()=>{uploadXhrRef.current?.abort();if(selectedFile){try{sessionStorage.removeItem("mobiwave:uploaded-media:"+tenantId+":"+selectedConversation+":"+selectedFile.name+":"+selectedFile.size+":"+selectedFile.lastModified);}catch{/* optional */}}setSelectedFile(null);setUploadedMediaId("");setUploadedMediaToken("");setUploadProgress(null);}} disabled={busy}><X size={13}/></button></span>}
+                    {uploadProgress!==null&&<span className="muted small" role="status">{uploadProgress===100?"Uploaded · sending":"Uploading "+uploadProgress+"%"}</span>}
+                    {busy&&uploadXhrRef.current&&<button type="button" className="secondary-button compact" onClick={()=>uploadXhrRef.current?.abort()}>Cancel upload</button>}
+                  </div>}
+                  <textarea className={composerMode==="reply"?"has-attachment-control":""} aria-label={composerMode==="note"?"Internal note":"Message reply"} value={replyText} onChange={e=>setReplyText(e.target.value)} placeholder={composerMode==="note"?"Write a note for your team…":"Reply within the 24-hour service window…"} required={!selectedFile}/>
+                  <small className="composer-hint">{composerMode==="note"?"Private note · only your team can see this.":"Official Cloud API · replies require an open 24-hour service window."}<span>{replyText.length}</span></small>
+                </div>
                 {uploadProgress!==null&&<div className="upload-progress-track" role="progressbar" aria-label="Attachment upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress}><div className="upload-progress-value" style={{width:uploadProgress+"%"}}/></div>}
                 <button className="primary-button" disabled={busy||(!replyText.trim()&&!selectedFile)}>{busy?"Sending…":composerMode==="note"?"Add note":"Send"} <Send size={15}/></button>
               </form></>:<p className="read-only-inbox">Your account role has read-only inbox access.</p>}

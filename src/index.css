@@ -4977,3 +4977,121 @@
     .app-shell .conversation-list, .app-shell .chat-panel { height: auto; min-height: 26rem; }
   }
 }
+
+
+/* Compact desktop navigation and inline inbox attachment control. */
+@layer components {
+  .app-shell > aside.sidebar-collapsed {
+    width: 76px;
+    flex-basis: 76px;
+  }
+  .app-shell > aside.sidebar-collapsed .sidebar-brand-row {
+    min-height: 4.7rem;
+    justify-content: center;
+    gap: .25rem;
+    padding-inline: .45rem;
+  }
+  .app-shell > aside.sidebar-collapsed .sidebar-full-brand { display: none; }
+  .app-shell > aside .sidebar-compact-mark {
+    display: none;
+    width: 2.15rem;
+    height: 2.15rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: .65rem;
+    background: #5955d1;
+    color: #fff;
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: -.04em;
+  }
+  .app-shell > aside.sidebar-collapsed .sidebar-compact-mark { display: inline-flex; }
+  .app-shell > aside.sidebar-collapsed .sidebar-brand-row .sidebar-collapse-toggle { margin-left: auto; }
+  .app-shell > aside.sidebar-collapsed .sidebar-brand-row { position: relative; }
+  .app-shell > aside.sidebar-collapsed .sidebar-brand-row .sidebar-full-brand { display: none; }
+  .app-shell > aside.sidebar-collapsed .sidebar-brand-row { justify-content: space-between; }
+  .app-shell > aside.sidebar-collapsed .sidebar-brand-row .sidebar-collapse-toggle { margin: 0; }
+  .app-shell > aside.sidebar-collapsed > div:nth-child(2) { padding-inline: .55rem; }
+  .app-shell > aside.sidebar-collapsed > div:nth-child(2) > div { justify-content: center; padding: .45rem; }
+  .app-shell > aside.sidebar-collapsed > div:nth-child(2) > div > div:nth-child(2),
+  .app-shell > aside.sidebar-collapsed > div:nth-child(2) select,
+  .app-shell > aside.sidebar-collapsed > div:nth-child(2) .pointer-events-none,
+  .app-shell > aside.sidebar-collapsed > div:nth-child(2) > div > span:last-child { display: none; }
+  .app-shell > aside.sidebar-collapsed nav { padding-inline: .55rem; }
+  .app-shell > aside.sidebar-collapsed .nav-heading { display: none; }
+  .app-shell > aside.sidebar-collapsed .nav-section { margin-top: .55rem; }
+  .app-shell > aside.sidebar-collapsed .nav-item { justify-content: center; gap: 0; padding-inline: .45rem; }
+  .app-shell > aside.sidebar-collapsed .nav-item > span:not(.nav-count) { display: none; }
+  .app-shell > aside.sidebar-collapsed .nav-item > svg.ml-auto { display: none; }
+  .app-shell > aside.sidebar-collapsed .nav-item .nav-count {
+    position: absolute;
+    top: .1rem;
+    right: .05rem;
+    min-width: .95rem;
+    height: .95rem;
+    padding: 0 .2rem;
+    font-size: .58rem;
+    line-height: .95rem;
+  }
+  .app-shell > aside.sidebar-collapsed > div:last-child { padding-inline: .55rem; }
+  .app-shell > aside.sidebar-collapsed .upgrade-card,
+  .app-shell > aside.sidebar-collapsed .platform-console-link span,
+  .app-shell > aside.sidebar-collapsed .platform-console-link > svg:last-child,
+  .app-shell > aside.sidebar-collapsed > div:last-child .rounded-lg > div:nth-child(2) { display: none; }
+  .app-shell > aside.sidebar-collapsed .platform-console-link { justify-content: center; padding: .7rem; }
+  .app-shell > aside.sidebar-collapsed > div:last-child .rounded-lg { justify-content: center; padding: .45rem; }
+  .app-shell > aside.sidebar-collapsed > div:last-child .rounded-lg > button { margin: 0; }
+
+  .app-shell .chat-reply-body { position: relative; }
+  .app-shell .chat-attachment-row {
+    position: absolute;
+    z-index: 2;
+    left: .45rem;
+    bottom: 2.35rem;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .4rem;
+    max-width: calc(100% - .9rem);
+    pointer-events: none;
+  }
+  .app-shell .composer-attach-button {
+    display: inline-flex;
+    width: 1.9rem;
+    height: 1.9rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: .45rem;
+    background: transparent;
+    color: #667085;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: background-color .15s ease, color .15s ease;
+  }
+  .app-shell .composer-attach-button:hover:not(:disabled) { background: #f0efff; color: #5955d1; }
+  .app-shell .composer-attach-button:disabled { opacity: .45; cursor: not-allowed; }
+  .app-shell .chat-reply textarea.has-attachment-control { padding-left: 2.8rem; }
+  .app-shell .composer-selected-file {
+    display: inline-flex;
+    max-width: min(18rem, calc(100vw - 10rem));
+    align-items: center;
+    gap: .25rem;
+    overflow: hidden;
+    padding: .25rem .4rem;
+    border: 1px solid #e4e7ec;
+    border-radius: .4rem;
+    background: #fff;
+    color: #475467;
+    font-size: .68rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+  .app-shell .composer-selected-file > button { display: inline-flex; flex: none; }
+  @media (max-width: 1023px) {
+    .app-shell > aside.sidebar-collapsed { width: min(290px, calc(100vw - 3rem)); flex-basis: auto; }
+  }
+}
