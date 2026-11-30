@@ -9,8 +9,6 @@ const MAX_REQUEST_BYTES = MAX_BYTES + 64 * 1024;
 const MIME_EXTENSIONS: Record<string, string[]> = {
   "image/jpeg": ["jpg", "jpeg"],
   "image/png": ["png"],
-  "image/webp": ["webp"],
-  "image/gif": ["gif"],
   "video/mp4": ["mp4"],
   "video/3gpp": ["3gp", "3gpp"],
   "audio/ogg": ["ogg", "opus"],
@@ -20,8 +18,6 @@ const MIME_EXTENSIONS: Record<string, string[]> = {
   "audio/amr": ["amr"],
   "application/pdf": ["pdf"],
   "text/plain": ["txt"],
-  "text/csv": ["csv"],
-  "application/rtf": ["rtf"],
   "application/msword": ["doc"],
   "application/vnd.ms-excel": ["xls"],
   "application/vnd.ms-powerpoint": ["ppt"],
@@ -42,10 +38,12 @@ function starts(bytes: Uint8Array, signature: number[]) {
 function detectMime(bytes: Uint8Array, filename: string): string | null {
   if (starts(bytes, [0xff, 0xd8, 0xff])) return "image/jpeg";
   if (starts(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
-  if (new TextDecoder().decode(bytes.slice(0, 6)) === "GIF87a" || new TextDecoder().decode(bytes.slice(0, 6)) === "GIF89a") return "image/gif";
-  if (new TextDecoder().decode(bytes.slice(0, 4)) === "RIFF" && new TextDecoder().decode(bytes.slice(8, 12)) === "WEBP") return "image/webp";
   if (new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-") return "application/pdf";
-  if (new TextDecoder().decode(bytes.slice(0, 4)) === "OggS") return "audio/ogg";
+  if (new TextDecoder().decode(bytes.slice(0, 4)) === "OggS") {
+    const oggHeader = new TextDecoder().decode(bytes.slice(0, Math.min(bytes.length, 512)));
+    return oggHeader.includes("OpusHead") ? "audio/ogg" : null;
+  }
+  if (bytes[0] === 0xff && (bytes[1] & 0xf6) === 0xf0) return "audio/aac";
   if (new TextDecoder().decode(bytes.slice(0, 3)) === "ID3" || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) return "audio/mpeg";
   if (new TextDecoder().decode(bytes.slice(0, 6)) === "#!AMR\n") return "audio/amr";
   if (new TextDecoder().decode(bytes.slice(0, 4)) === "RIFF" && new TextDecoder().decode(bytes.slice(8, 12)) === "WAVE") return null;
@@ -55,18 +53,18 @@ function detectMime(bytes: Uint8Array, filename: string): string | null {
   }
   if (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && [0x03, 0x05, 0x07].includes(bytes[2]) && [0x04, 0x06, 0x08].includes(bytes[3])) {
     const ext = extensionOf(filename);
-    if (ext === "docx") return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-    if (ext === "xlsx") return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    if (ext === "pptx") return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+    const archiveText = new TextDecoder().decode(bytes);
+    if (!archiveText.includes("[Content_Types].xml")) return null;
+    if (ext === "docx" && archiveText.includes("word/document.xml")) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    if (ext === "xlsx" && archiveText.includes("xl/workbook.xml")) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    if (ext === "pptx" && archiveText.includes("ppt/presentation.xml")) return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
     return null;
   }
   if (bytes.length > 0 && !bytes.includes(0)) {
     try {
       new TextDecoder("utf-8", { fatal: true }).decode(bytes);
       const ext = extensionOf(filename);
-      if (ext === "csv") return "text/csv";
       if (ext === "txt") return "text/plain";
-      if (ext === "rtf" && new TextDecoder().decode(bytes.slice(0, 5)) === "{\\rtf") return "application/rtf";
     } catch { /* binary data is not plain text */ }
   }
   if (bytes.length >= 8 && starts(bytes, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])) {
@@ -94,7 +92,27 @@ Deno.serve(async (request) => {
 
     const auth = await requireUser(request);
     stage = "multipart";
-    const form = await request.formData();
+    if (!request.body) return json({ error: "Upload body is required." }, 400);
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > MAX_REQUEST_BYTES) {
+          await reader.cancel().catch(() => {});
+          return json({ error: "Upload request exceeds the 8 MB file limit." }, 413);
+        }
+        chunks.push(value);
+      }
+    } finally { reader.releaseLock(); }
+    const bodyBytes = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) { bodyBytes.set(chunk, offset); offset += chunk.byteLength; }
+    const boundedRequest = new Request(request.url, { method: "POST", headers: request.headers, body: bodyBytes });
+    const form = await boundedRequest.formData();
     const tenantId = String(form.get("tenant_id") ?? "");
     const fileValue = form.get("file");
     if (!/^[0-9a-f-]{36}$/i.test(tenantId) || !(fileValue instanceof File)) return json({ error: "A valid workspace and file are required." }, 400);
