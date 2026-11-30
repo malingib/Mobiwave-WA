@@ -4,7 +4,7 @@ import {
   Activity, ArrowLeft, ArrowUpRight, Bell, Check, ChevronDown, ChevronRight, CreditCard,
   LayoutDashboard, LogOut, MessageCircle, Menu, Plus, RefreshCw, Search,
   Send, Settings2, ShieldCheck, Trash2, Users, UserRound, Settings as SettingsIcon, X, Zap, LoaderCircle, Eye, EyeOff, LockKeyhole, Mail, FileText,
-  Download, FileImage, FileVideo, FileAudio, FileSpreadsheet, FileArchive, File as FileIcon, AlertCircle,
+  Download, FileImage, FileVideo, FileAudio, FileSpreadsheet, FileArchive, File as FileIcon, AlertCircle, Paperclip,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { clearWorkspaceUiState, readWorkspaceUiState, withTimeout, writeWorkspaceUiState } from "./lib/runtime.js";
@@ -532,6 +532,11 @@ export default function App() {
   const [campaignContacts, setCampaignContacts] = useState<string[]>([]);
   const [campaignScheduledAt, setCampaignScheduledAt] = useState("");
   const [replyText, setReplyText] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadedMediaId, setUploadedMediaId] = useState("");
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadXhrRef = useRef<XMLHttpRequest | null>(null);
   const [pendingSendKey, setPendingSendKey] = useState<{ fingerprint: string; key: string } | null>(null);
   const [composerMode, setComposerMode] = useState<"reply" | "note">("reply");
   const [searchContactHistory, setSearchContactHistory] = useState<{ contact: Contact; events: ConsentEvent[] } | null>(null);
@@ -1310,8 +1315,10 @@ export default function App() {
     }
   }
   async function sendReply(event: FormEvent) {
-    event.preventDefault(); if (!supabase || !selectedConversation || !replyText.trim()) return;
+    event.preventDefault();
+    if (!supabase || !selectedConversation || (!replyText.trim() && !selectedFile)) return;
     if (composerMode === "note") {
+      if (!replyText.trim()) return;
       setBusy(true);
       const { error } = await supabase.from("conversation_notes").insert({ tenant_id: tenantId, conversation_id: selectedConversation, author_id: user?.id, body: replyText.trim() });
       setBusy(false);
@@ -1322,47 +1329,104 @@ export default function App() {
     const conversation = conversations.find((c) => c.id === selectedConversation);
     if (!conversation?.contacts?.phone_e164) { setNotice("Contact phone number not found."); return; }
     const messageText = replyText.trim();
-    const fingerprintInput = JSON.stringify([tenantId, selectedConversation, conversation.contacts.phone_e164, messageText]);
-    const fingerprintDigest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(fingerprintInput)));
-    const fingerprint = [...fingerprintDigest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-    const pendingStorageKey = "mobiwave:pending-send:" + tenantId + ":" + selectedConversation;
-    let persistedKeys: Record<string, string> = {};
-    try { const stored = JSON.parse(localStorage.getItem(pendingStorageKey) ?? "{}"); if (stored && typeof stored === "object" && !Array.isArray(stored)) persistedKeys = stored as Record<string, string>; } catch { persistedKeys = {}; }
-    const idempotencyKey = pendingSendKey?.fingerprint === fingerprint ? pendingSendKey.key : (persistedKeys[fingerprint] ?? crypto.randomUUID());
-    persistedKeys[fingerprint] = idempotencyKey;
-    while (Object.keys(persistedKeys).length > 50) delete persistedKeys[Object.keys(persistedKeys)[0]];
-    try { localStorage.setItem(pendingStorageKey, JSON.stringify(persistedKeys)); } catch { /* in-memory key still protects this page session */ }
-    setPendingSendKey({ fingerprint, key: idempotencyKey });
+    let mediaId = uploadedMediaId;
+    const mediaType = selectedFile ? mediaKind("", selectedFile.type, mediaExtension(selectedFile.name)) : "";
     setBusy(true);
-    const { data, error } = await supabase.functions.invoke("meta-send", {
-      headers: { "Idempotency-Key": idempotencyKey },
-      body: { tenant_id: tenantId, to: conversation.contacts.phone_e164, type: "text", text: messageText, idempotency_key: idempotencyKey },
-    });
-    setBusy(false);
-    let resultData: any = data;
-    const failureContext = (error as { context?: unknown } | null)?.context;
-    const responseStatus = failureContext instanceof Response ? failureContext.status : 0;
-    if (!resultData && failureContext instanceof Response) {
-      try { resultData = await failureContext.clone().json(); } catch { resultData = null; }
+    try {
+      if (selectedFile && !mediaId) {
+        if (selectedFile.size < 1 || selectedFile.size > 8 * 1024 * 1024) throw new Error("Choose a file between 1 byte and 8 MB.");
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
+        setUploadProgress(0);
+        const uploaded = await new Promise<{ media_id: string }>((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          uploadXhrRef.current = xhr;
+          xhr.open("POST", import.meta.env.VITE_SUPABASE_URL + "/functions/v1/meta-media-upload");
+          xhr.setRequestHeader("Authorization", "Bearer " + session.access_token);
+          xhr.setRequestHeader("apikey", import.meta.env.VITE_SUPABASE_ANON_KEY);
+          xhr.timeout = 60000;
+          xhr.upload.onprogress = (progressEvent) => {
+            if (progressEvent.lengthComputable) setUploadProgress(Math.min(100, Math.round((progressEvent.loaded / progressEvent.total) * 100)));
+          };
+          xhr.onload = () => {
+            uploadXhrRef.current = null;
+            let result: any = {};
+            try { result = JSON.parse(xhr.responseText || "{}"); } catch { /* handled below */ }
+            if (xhr.status >= 200 && xhr.status < 300 && result.ok === true && typeof result.media_id === "string") resolve({ media_id: result.media_id });
+            else reject(new Error(result.error || "Meta did not confirm the attachment upload."));
+          };
+          xhr.onerror = () => { uploadXhrRef.current = null; reject(new Error("Upload connection failed. Retry the attachment upload.")); };
+          xhr.ontimeout = () => { uploadXhrRef.current = null; reject(new Error("Upload timed out. Retry the attachment upload.")); };
+          xhr.onabort = () => { uploadXhrRef.current = null; reject(new Error("Upload cancelled.")); };
+          const form = new FormData();
+          form.append("tenant_id", tenantId);
+          form.append("file", selectedFile, selectedFile.name);
+          xhr.send(form);
+        });
+        mediaId = uploaded.media_id;
+        setUploadedMediaId(mediaId);
+        setUploadProgress(100);
+      }
+
+      const fingerprintInput = selectedFile
+        ? JSON.stringify([tenantId, selectedConversation, conversation.contacts.phone_e164, mediaType, mediaId, selectedFile.name, selectedFile.size, selectedFile.lastModified, messageText])
+        : JSON.stringify([tenantId, selectedConversation, conversation.contacts.phone_e164, messageText]);
+      const fingerprintDigest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(fingerprintInput)));
+      const fingerprint = [...fingerprintDigest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+      const pendingStorageKey = "mobiwave:pending-send:" + tenantId + ":" + selectedConversation;
+      let persistedKeys: Record<string, string> = {};
+      try { const stored = JSON.parse(localStorage.getItem(pendingStorageKey) ?? "{}"); if (stored && typeof stored === "object" && !Array.isArray(stored)) persistedKeys = stored as Record<string, string>; } catch { persistedKeys = {}; }
+      const idempotencyKey = pendingSendKey?.fingerprint === fingerprint ? pendingSendKey.key : (persistedKeys[fingerprint] ?? crypto.randomUUID());
+      persistedKeys[fingerprint] = idempotencyKey;
+      while (Object.keys(persistedKeys).length > 50) delete persistedKeys[Object.keys(persistedKeys)[0]];
+      try { localStorage.setItem(pendingStorageKey, JSON.stringify(persistedKeys)); } catch { /* in-memory key still protects this page session */ }
+      setPendingSendKey({ fingerprint, key: idempotencyKey });
+
+      const requestBody: Record<string, unknown> = selectedFile
+        ? {
+            tenant_id: tenantId, to: conversation.contacts.phone_e164, type: mediaType,
+            [mediaType]: { id: mediaId, ...(messageText ? { caption: messageText } : {}), ...(mediaType === "document" ? { filename: selectedFile.name } : {}) },
+            idempotency_key: idempotencyKey,
+          }
+        : { tenant_id: tenantId, to: conversation.contacts.phone_e164, type: "text", text: messageText, idempotency_key: idempotencyKey };
+      const { data, error } = await supabase.functions.invoke("meta-send", {
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: requestBody,
+      });
+      let resultData: any = data;
+      const failureContext = (error as { context?: unknown } | null)?.context;
+      const responseStatus = failureContext instanceof Response ? failureContext.status : 0;
+      if (!resultData && failureContext instanceof Response) {
+        try { resultData = await failureContext.clone().json(); } catch { resultData = null; }
+      }
+      if (responseStatus === 429) {
+        delete persistedKeys[fingerprint];
+        try { localStorage.setItem(pendingStorageKey, JSON.stringify(persistedKeys)); } catch { /* server rejection is definitive */ }
+        setPendingSendKey(null);
+      }
+      if (error || resultData?.error || resultData?.ok !== true || resultData?.status !== "accepted" || typeof resultData?.message_id !== "string" || !resultData.message_id) {
+        setNotice(resultData?.error ?? error?.message ?? "Send outcome could not be confirmed. Retry this same message to check its recorded outcome.");
+      } else {
+        setPendingSendKey(null);
+        delete persistedKeys[fingerprint];
+        try { localStorage.setItem(pendingStorageKey, JSON.stringify(persistedKeys)); } catch { /* server history remains authoritative */ }
+        setReplyText("");
+        setSelectedFile(null);
+        setUploadedMediaId("");
+        setUploadProgress(null);
+        setNotice(resultData.persistence_warning
+          ? "Meta accepted the message, but MobiWave could not confirm all history or usage writes. Review Alerts; do not resend. Delivery confirmation will arrive separately."
+          : "Message accepted by Meta. Delivery confirmation will arrive separately.");
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Attachment could not be sent. Retry the same file.");
+    } finally {
+      uploadXhrRef.current = null;
+      setBusy(false);
+      setUploadProgress(null);
+      await loadMessages();
+      await loadWorkspace();
     }
-    if (responseStatus === 429) {
-      delete persistedKeys[fingerprint];
-      try { localStorage.setItem(pendingStorageKey, JSON.stringify(persistedKeys)); } catch { /* server rejection is definitive */ }
-      setPendingSendKey(null);
-    }
-    if (error || resultData?.error || resultData?.ok !== true || resultData?.status !== "accepted" || typeof resultData?.message_id !== "string" || !resultData.message_id) {
-      // Preserve the key after uncertain results so retrying cannot duplicate a provider submission.
-      setNotice(resultData?.error ?? error?.message ?? "Send outcome could not be confirmed. Retry this same message to check its recorded outcome.");
-    } else {
-      setPendingSendKey(null);
-      delete persistedKeys[fingerprint];
-      try { localStorage.setItem(pendingStorageKey, JSON.stringify(persistedKeys)); } catch { /* server history remains authoritative */ }
-      setReplyText("");
-      setNotice(resultData.persistence_warning
-        ? "Meta accepted the message, but MobiWave could not confirm all history or usage writes. Review Alerts; do not resend. Delivery confirmation will arrive separately."
-        : "Message accepted by Meta. Delivery confirmation will arrive separately.");
-    }
-    await loadMessages(); await loadWorkspace();
   }
   async function resolveConversation(conversation: Conversation) {
     if (!supabase) return;
@@ -1944,7 +2008,19 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
             {!selectedConversation?<div className="empty-chat"><div className="empty-chat-icon"><MessageCircle size={26}/></div><strong>Choose a conversation</strong><span>Select a contact to read and reply to their messages.</span><div className="empty-chat-tips"><span>Assign an owner</span><span>Reply inside 24h</span><span>Leave a private note</span></div></div>:<>
               <div className="chat-header"><button type="button" className="inbox-back-button" onClick={()=>setSelectedConversation("")}><ArrowLeft size={16}/> Conversations</button><div className="chat-contact-heading"><strong>{conversations.find(c=>c.id===selectedConversation)?.contacts?.display_name||conversations.find(c=>c.id===selectedConversation)?.contacts?.phone_e164}</strong><span>{conversations.find(c=>c.id===selectedConversation)?.contacts?.phone_e164}</span></div>{(()=>{const c=conversations.find(x=>x.id===selectedConversation);return c?<div className="chat-head-actions"><span className={"chat-status is-"+c.status}>{c.status}</span>{(isAdmin||activeTenant?.role==="agent")&&<label className="assignment-control"><span>Assigned to</span><select aria-label="Assign conversation" value={c.assigned_to||""} onChange={e=>void assignConversation(c,e.target.value)}><option value="">Unassigned</option>{teamMembers.map(member=><option key={member.user_id} value={member.user_id}>{member.name}</option>)}</select></label>}{canAgent&&c.status!=="resolved"&&<button className="secondary-button compact" onClick={()=>void resolveConversation(c)}>Resolve</button>}</div>:null})()}</div>
               <div ref={chatMessagesRef} className="chat-messages" role="log" aria-label="Conversation messages" aria-live="polite" aria-relevant="additions text">{messageHasMore&&<button type="button" className="secondary-button compact" onClick={()=>void loadOlderMessages()} disabled={loadingOlderMessages}>{loadingOlderMessages?"Loading earlier messages…":"Load earlier messages"}</button>}{messages.length===0?<div className="chat-empty"><MessageCircle size={22}/><strong>No messages yet</strong><span>Incoming and outgoing WhatsApp messages will appear here.</span></div>:messages.map(m=><div key={m.id} className={m.is_note?"message-bubble internal-note":m.direction==="outbound"?"message-bubble outbound":"message-bubble inbound"}>{m.body&&<p>{m.body}</p>}{m.media_id&&m.message_type&&<MessageMedia mediaId={m.media_id} type={m.message_type} filename={m.filename} tenantId={tenantId} userId={user?.id ?? ""}/>}<small>{m.is_note?"Internal note · "+(m.author_id===user?.id?"You":"Teammate"):m.actor_type}{m.status?" · "+m.status:""} · {new Date(m.created_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</small></div>)}</div>
-              {canAgent?<><div className="composer-tabs"><button type="button" className={composerMode==="reply"?"active":""} onClick={()=>setComposerMode("reply")}>Reply</button><button type="button" className={composerMode==="note"?"active":""} onClick={()=>setComposerMode("note")}>Internal note</button></div><form className="chat-reply" onSubmit={sendReply}><div className="chat-reply-body"><textarea aria-label={composerMode==="note"?"Internal note":"Message reply"} value={replyText} onChange={e=>setReplyText(e.target.value)} placeholder={composerMode==="note"?"Write a note for your team…":"Reply within the 24-hour service window…"} required/><small className="composer-hint">{composerMode==="note"?"Private note · only your team can see this.":"Official Cloud API · replies require an open 24-hour service window."}<span>{replyText.length}</span></small></div><button className="primary-button" disabled={busy}>{composerMode==="note"?"Add note":"Send"} <Send size={15}/></button></form></>:<p className="read-only-inbox">Your account role has read-only inbox access.</p>}
+              {canAgent?<><div className="composer-tabs"><button type="button" className={composerMode==="reply"?"active":""} onClick={()=>setComposerMode("reply")}>Reply</button><button type="button" className={composerMode==="note"?"active":""} onClick={()=>setComposerMode("note")}>Internal note</button></div><form className="chat-reply" onSubmit={sendReply}>
+                {composerMode==="reply"&&<div className="chat-attachment-row">
+                  <input ref={fileInputRef} type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/3gpp,audio/ogg,audio/mpeg,audio/mp4,audio/aac,audio/amr,application/pdf,text/plain,text/csv,application/rtf,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={event=>{const file=event.target.files?.[0]??null;if(file&&file.size>8*1024*1024){setNotice("File exceeds the 8 MB upload limit.");setSelectedFile(null);setUploadedMediaId("");}else{setSelectedFile(file);setUploadedMediaId("");setUploadProgress(null);}event.target.value="";}}/>
+                  <button type="button" className="secondary-button compact" onClick={()=>fileInputRef.current?.click()} disabled={busy}><Paperclip size={14}/> Attach file</button>
+                  {selectedFile&&<span className="muted small">{selectedFile.name} · {formatMediaSize(selectedFile.size)}</span>}
+                  {selectedFile&&<button type="button" className="icon-button" aria-label="Remove attachment" onClick={()=>{uploadXhrRef.current?.abort();setSelectedFile(null);setUploadedMediaId("");setUploadProgress(null);}} disabled={busy}><X size={14}/></button>}
+                  {uploadProgress!==null&&<span className="muted small" role="status">{uploadProgress===100?"Uploaded · sending":"Uploading "+uploadProgress+"%"}</span>}
+                  {busy&&uploadXhrRef.current&&<button type="button" className="secondary-button compact" onClick={()=>uploadXhrRef.current?.abort()}>Cancel upload</button>}
+                </div>}
+                <div className="chat-reply-body"><textarea aria-label={composerMode==="note"?"Internal note":"Message reply"} value={replyText} onChange={e=>setReplyText(e.target.value)} placeholder={composerMode==="note"?"Write a note for your team…":"Reply within the 24-hour service window…"} required={!selectedFile}/><small className="composer-hint">{composerMode==="note"?"Private note · only your team can see this.":"Official Cloud API · replies require an open 24-hour service window."}<span>{replyText.length}</span></small></div>
+                {uploadProgress!==null&&<div className="upload-progress-track" role="progressbar" aria-label="Attachment upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress}><div className="upload-progress-value" style={{width:uploadProgress+"%"}}/></div>}
+                <button className="primary-button" disabled={busy||(!replyText.trim()&&!selectedFile)}>{busy?"Sending…":composerMode==="note"?"Add note":"Send"} <Send size={15}/></button>
+              </form></>:<p className="read-only-inbox">Your account role has read-only inbox access.</p>}
             </>}
           </div>
         </div>
