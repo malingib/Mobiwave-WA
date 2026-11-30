@@ -4,7 +4,7 @@ import {
   Activity, ArrowLeft, ArrowUpRight, Bell, Check, ChevronDown, ChevronRight, CreditCard,
   LayoutDashboard, LogOut, MessageCircle, Menu, Plus, RefreshCw, Search,
   Send, Settings2, ShieldCheck, Trash2, Users, UserRound, Settings as SettingsIcon, X, Zap, LoaderCircle, Eye, EyeOff, LockKeyhole, Mail, FileText,
-  Download, FileImage, FileVideo, FileAudio, FileSpreadsheet, FileArchive, File as FileIcon, AlertCircle, Paperclip,
+  Download, FileImage, FileVideo, FileAudio, FileSpreadsheet, FileArchive, File as FileIcon, AlertCircle, Paperclip, PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { clearWorkspaceUiState, readWorkspaceUiState, withTimeout, writeWorkspaceUiState } from "./lib/runtime.js";
@@ -402,6 +402,8 @@ export default function App() {
   const [metaAllowance, setMetaAllowance] = useState<MetaAllowance | null>(null);
   const [platformRole, setPlatformRole] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => typeof window !== "undefined" && window.localStorage.getItem("mobiwave:sidebar-collapsed") === "true");
+  useEffect(() => { window.localStorage.setItem("mobiwave:sidebar-collapsed", String(sidebarCollapsed)); }, [sidebarCollapsed]);
   const [alertsDropdownOpen, setAlertsDropdownOpen] = useState(false);
   // The URL is the source of truth for which screen is open. `routeVersion`
   // is bumped on pushState and popstate so the memo re-reads location.
@@ -1682,18 +1684,22 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
   /></Suspense>;
   if (tenantError) return <div className="auth-screen"><div className="auth-card"><Brand /><h1>Could not load your account</h1><p>We couldn’t verify your business access. Your account setup has not been changed.</p><div className="inline-notice" role="alert">{tenantError}</div><button type="button" className="primary-button full" onClick={() => void loadTenants()}>Try again</button><button type="button" className="auth-switch" onClick={() => void signOut()}>Sign out</button></div></div>;
   if (!tenants.length) return <div className="auth-screen"><form className="auth-card" onSubmit={createWorkspace}><Brand /><div className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-600">First-time setup</div><h1>Set up your business</h1><p>Create your business account to keep contacts, WhatsApp connection, campaigns and team access separate.</p><label htmlFor="workspace-name">Business name</label><input id="workspace-name" value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} required minLength={2} maxLength={160} placeholder="e.g. MobiWave Demo" /><button className="primary-button full" disabled={busy}>{busy ? "Setting up…" : "Set up business"}</button>{notice && <div className="inline-notice" role="status">{notice}</div>}<button type="button" className="auth-switch" onClick={signOut}>Sign out</button></form></div>;
-  return <div className="app-shell">
+  return <div className={"app-shell" + (sidebarCollapsed ? " sidebar-collapsed" : "")}>
     {mobileNavOpen && <button type="button" className="fixed inset-0 z-30 bg-[color:var(--color-midnight-950)]/35 backdrop-blur-sm lg:hidden" aria-label="Close navigation menu" onClick={() => setMobileNavOpen(false)} />}
     <aside
       id="primary-navigation"
       ref={(node) => { navRef.current = node; if (node) node.inert = !desktopNav && !mobileNavOpen; }}
       className={
-        "fixed inset-y-0 left-0 z-40 flex h-dvh w-[250px] shrink-0 flex-col border-r border-hairline bg-surface transition-transform duration-200 ease-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 " +
+        "fixed inset-y-0 left-0 z-40 flex h-dvh w-[250px] shrink-0 flex-col border-r border-hairline bg-surface transition-[width,transform] duration-200 ease-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 " +
+        (sidebarCollapsed ? "lg:w-[76px] " : "lg:w-[258px] ") +
         (mobileNavOpen ? "translate-x-0 shadow-raised" : "-translate-x-full")
       }
     >
       <div className="flex items-center justify-between gap-2 px-5 pb-3 pt-5">
         <Brand />
+        <button type="button" className="icon-btn hidden lg:inline-flex" aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-pressed={sidebarCollapsed} onClick={() => setSidebarCollapsed((collapsed) => !collapsed)} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>
+          {sidebarCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+        </button>
         <button type="button" className="icon-btn lg:hidden" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)}>
           <X size={17} />
         </button>
@@ -2029,13 +2035,12 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
               {canAgent?<><div className="composer-tabs"><button type="button" className={composerMode==="reply"?"active":""} onClick={()=>setComposerMode("reply")}>Reply</button><button type="button" className={composerMode==="note"?"active":""} onClick={()=>{setComposerMode("note");setSelectedFile(null);setUploadedMediaId("");setUploadedMediaToken("");setUploadProgress(null);}}>Internal note</button></div><form className="chat-reply" onSubmit={sendReply}>
                 {composerMode==="reply"&&<div className="chat-attachment-row">
                   <input ref={fileInputRef} type="file" hidden accept="image/jpeg,image/png,video/mp4,video/3gpp,audio/ogg,audio/mpeg,audio/mp4,audio/aac,audio/amr,application/pdf,text/plain,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={event=>{const file=event.target.files?.[0]??null;if(file&&file.size>8*1024*1024){setNotice("File exceeds the 8 MB upload limit.");setSelectedFile(null);setUploadedMediaId("");setUploadedMediaToken("");}else{setSelectedFile(file);let cachedId="",cachedToken="";if(file){try{const cached=JSON.parse(sessionStorage.getItem("mobiwave:uploaded-media:"+tenantId+":"+selectedConversation+":"+file.name+":"+file.size+":"+file.lastModified)??"null");if(cached&&typeof cached.media_id==="string"&&typeof cached.media_token==="string"){cachedId=cached.media_id;cachedToken=cached.media_token;}}catch{/* optional session cache */}}setUploadedMediaId(cachedId);setUploadedMediaToken(cachedToken);setUploadProgress(null);}event.target.value="";}}/>
-                  <button type="button" className="secondary-button compact" onClick={()=>fileInputRef.current?.click()} disabled={busy}><Paperclip size={14}/> Attach file</button>
                   {selectedFile&&<span className="muted small">{selectedFile.name} · {formatMediaSize(selectedFile.size)}</span>}
                   {selectedFile&&<button type="button" className="icon-button" aria-label="Remove attachment" onClick={()=>{uploadXhrRef.current?.abort();if(selectedFile){try{sessionStorage.removeItem("mobiwave:uploaded-media:"+tenantId+":"+selectedConversation+":"+selectedFile.name+":"+selectedFile.size+":"+selectedFile.lastModified);}catch{/* optional */}}setSelectedFile(null);setUploadedMediaId("");setUploadedMediaToken("");setUploadProgress(null);}} disabled={busy}><X size={14}/></button>}
                   {uploadProgress!==null&&<span className="muted small" role="status">{uploadProgress===100?"Uploaded · sending":"Uploading "+uploadProgress+"%"}</span>}
                   {busy&&uploadXhrRef.current&&<button type="button" className="secondary-button compact" onClick={()=>uploadXhrRef.current?.abort()}>Cancel upload</button>}
                 </div>}
-                <div className="chat-reply-body"><textarea aria-label={composerMode==="note"?"Internal note":"Message reply"} value={replyText} onChange={e=>setReplyText(e.target.value)} placeholder={composerMode==="note"?"Write a note for your team…":"Reply within the 24-hour service window…"} required={!selectedFile}/><small className="composer-hint">{composerMode==="note"?"Private note · only your team can see this.":"Official Cloud API · replies require an open 24-hour service window."}<span>{replyText.length}</span></small></div>
+                <div className="chat-reply-body"><textarea aria-label={composerMode==="note"?"Internal note":"Message reply"} value={replyText} onChange={e=>setReplyText(e.target.value)} placeholder={composerMode==="note"?"Write a note for your team…":"Reply within the 24-hour service window…"} required={!selectedFile}/>{composerMode==="reply"&&<button type="button" className="icon-button chat-attach-trigger" onClick={()=>fileInputRef.current?.click()} disabled={busy} aria-label="Attach file" title="Attach file"><Paperclip size={16}/></button>}<small className="composer-hint">{composerMode==="note"?"Private note · only your team can see this.":"Official Cloud API · replies require an open 24-hour service window."}<span>{replyText.length}</span></small></div>
                 {uploadProgress!==null&&<div className="upload-progress-track" role="progressbar" aria-label="Attachment upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress}><div className="upload-progress-value" style={{width:uploadProgress+"%"}}/></div>}
                 <button className="primary-button" disabled={busy||(!replyText.trim()&&!selectedFile)}>{busy?"Sending…":composerMode==="note"?"Add note":"Send"} <Send size={15}/></button>
               </form></>:<p className="read-only-inbox">Your account role has read-only inbox access.</p>}
