@@ -149,7 +149,9 @@ Deno.serve(async (request) => {
     const upload = new FormData();
     upload.set("messaging_product", "whatsapp");
     upload.set("type", mime);
-    upload.set("file", new Blob([bytes], { type: mime }), safeFilename(fileValue.name));
+    const uploadBuffer = new ArrayBuffer(bytes.byteLength);
+    new Uint8Array(uploadBuffer).set(bytes);
+    upload.set("file", new Blob([uploadBuffer], { type: mime }), safeFilename(fileValue.name));
     const response = await fetch("https://graph.facebook.com/" + GRAPH_VERSION + "/" + integration.phone_number_id + "/media", {
       method: "POST",
       headers: { Authorization: "Bearer " + token },
