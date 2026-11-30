@@ -1104,6 +1104,12 @@ export default function App() {
     };
   }, [tenantId, scheduleRealtimeRefresh]);
   useEffect(() => { if (selectedConversation) void markConversationRead(selectedConversation); }, [selectedConversation, tenantId, user?.id]);
+  useEffect(() => {
+    uploadXhrRef.current?.abort();
+    setSelectedFile(null);
+    setUploadedMediaId("");
+    setUploadProgress(null);
+  }, [selectedConversation, tenantId]);
   useEffect(() => { window.scrollTo(0, 0); }, [view]);
   async function signIn(event: FormEvent) {
     event.preventDefault(); if (!supabase) return;
@@ -1365,6 +1371,9 @@ export default function App() {
         });
         mediaId = uploaded.media_id;
         setUploadedMediaId(mediaId);
+        try {
+          sessionStorage.setItem("mobiwave:uploaded-media:" + tenantId + ":" + selectedConversation + ":" + selectedFile.name + ":" + selectedFile.size + ":" + selectedFile.lastModified, mediaId);
+        } catch { /* uploaded ID remains available in page state */ }
         setUploadProgress(100);
       }
 
@@ -1411,6 +1420,9 @@ export default function App() {
         delete persistedKeys[fingerprint];
         try { localStorage.setItem(pendingStorageKey, JSON.stringify(persistedKeys)); } catch { /* server history remains authoritative */ }
         setReplyText("");
+        if (selectedFile) {
+          try { sessionStorage.removeItem("mobiwave:uploaded-media:" + tenantId + ":" + selectedConversation + ":" + selectedFile.name + ":" + selectedFile.size + ":" + selectedFile.lastModified); } catch { /* session cache is optional */ }
+        }
         setSelectedFile(null);
         setUploadedMediaId("");
         setUploadProgress(null);
@@ -2008,12 +2020,12 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
             {!selectedConversation?<div className="empty-chat"><div className="empty-chat-icon"><MessageCircle size={26}/></div><strong>Choose a conversation</strong><span>Select a contact to read and reply to their messages.</span><div className="empty-chat-tips"><span>Assign an owner</span><span>Reply inside 24h</span><span>Leave a private note</span></div></div>:<>
               <div className="chat-header"><button type="button" className="inbox-back-button" onClick={()=>setSelectedConversation("")}><ArrowLeft size={16}/> Conversations</button><div className="chat-contact-heading"><strong>{conversations.find(c=>c.id===selectedConversation)?.contacts?.display_name||conversations.find(c=>c.id===selectedConversation)?.contacts?.phone_e164}</strong><span>{conversations.find(c=>c.id===selectedConversation)?.contacts?.phone_e164}</span></div>{(()=>{const c=conversations.find(x=>x.id===selectedConversation);return c?<div className="chat-head-actions"><span className={"chat-status is-"+c.status}>{c.status}</span>{(isAdmin||activeTenant?.role==="agent")&&<label className="assignment-control"><span>Assigned to</span><select aria-label="Assign conversation" value={c.assigned_to||""} onChange={e=>void assignConversation(c,e.target.value)}><option value="">Unassigned</option>{teamMembers.map(member=><option key={member.user_id} value={member.user_id}>{member.name}</option>)}</select></label>}{canAgent&&c.status!=="resolved"&&<button className="secondary-button compact" onClick={()=>void resolveConversation(c)}>Resolve</button>}</div>:null})()}</div>
               <div ref={chatMessagesRef} className="chat-messages" role="log" aria-label="Conversation messages" aria-live="polite" aria-relevant="additions text">{messageHasMore&&<button type="button" className="secondary-button compact" onClick={()=>void loadOlderMessages()} disabled={loadingOlderMessages}>{loadingOlderMessages?"Loading earlier messages…":"Load earlier messages"}</button>}{messages.length===0?<div className="chat-empty"><MessageCircle size={22}/><strong>No messages yet</strong><span>Incoming and outgoing WhatsApp messages will appear here.</span></div>:messages.map(m=><div key={m.id} className={m.is_note?"message-bubble internal-note":m.direction==="outbound"?"message-bubble outbound":"message-bubble inbound"}>{m.body&&<p>{m.body}</p>}{m.media_id&&m.message_type&&<MessageMedia mediaId={m.media_id} type={m.message_type} filename={m.filename} tenantId={tenantId} userId={user?.id ?? ""}/>}<small>{m.is_note?"Internal note · "+(m.author_id===user?.id?"You":"Teammate"):m.actor_type}{m.status?" · "+m.status:""} · {new Date(m.created_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</small></div>)}</div>
-              {canAgent?<><div className="composer-tabs"><button type="button" className={composerMode==="reply"?"active":""} onClick={()=>setComposerMode("reply")}>Reply</button><button type="button" className={composerMode==="note"?"active":""} onClick={()=>setComposerMode("note")}>Internal note</button></div><form className="chat-reply" onSubmit={sendReply}>
+              {canAgent?<><div className="composer-tabs"><button type="button" className={composerMode==="reply"?"active":""} onClick={()=>setComposerMode("reply")}>Reply</button><button type="button" className={composerMode==="note"?"active":""} onClick={()=>{setComposerMode("note");setSelectedFile(null);setUploadedMediaId("");setUploadProgress(null);}}>Internal note</button></div><form className="chat-reply" onSubmit={sendReply}>
                 {composerMode==="reply"&&<div className="chat-attachment-row">
-                  <input ref={fileInputRef} type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/3gpp,audio/ogg,audio/mpeg,audio/mp4,audio/aac,audio/amr,application/pdf,text/plain,text/csv,application/rtf,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={event=>{const file=event.target.files?.[0]??null;if(file&&file.size>8*1024*1024){setNotice("File exceeds the 8 MB upload limit.");setSelectedFile(null);setUploadedMediaId("");}else{setSelectedFile(file);setUploadedMediaId("");setUploadProgress(null);}event.target.value="";}}/>
+                  <input ref={fileInputRef} type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/3gpp,audio/ogg,audio/mpeg,audio/mp4,audio/aac,audio/amr,application/pdf,text/plain,text/csv,application/rtf,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={event=>{const file=event.target.files?.[0]??null;if(file&&file.size>8*1024*1024){setNotice("File exceeds the 8 MB upload limit.");setSelectedFile(null);setUploadedMediaId("");}else{setSelectedFile(file);setUploadedMediaId(file?sessionStorage.getItem("mobiwave:uploaded-media:"+tenantId+":"+selectedConversation+":"+file.name+":"+file.size+":"+file.lastModified)??"": "");setUploadProgress(null);}event.target.value="";}}/>
                   <button type="button" className="secondary-button compact" onClick={()=>fileInputRef.current?.click()} disabled={busy}><Paperclip size={14}/> Attach file</button>
                   {selectedFile&&<span className="muted small">{selectedFile.name} · {formatMediaSize(selectedFile.size)}</span>}
-                  {selectedFile&&<button type="button" className="icon-button" aria-label="Remove attachment" onClick={()=>{uploadXhrRef.current?.abort();setSelectedFile(null);setUploadedMediaId("");setUploadProgress(null);}} disabled={busy}><X size={14}/></button>}
+                  {selectedFile&&<button type="button" className="icon-button" aria-label="Remove attachment" onClick={()=>{uploadXhrRef.current?.abort();if(selectedFile){try{sessionStorage.removeItem("mobiwave:uploaded-media:"+tenantId+":"+selectedConversation+":"+selectedFile.name+":"+selectedFile.size+":"+selectedFile.lastModified);}catch{/* optional */}}setSelectedFile(null);setUploadedMediaId("");setUploadProgress(null);}} disabled={busy}><X size={14}/></button>}
                   {uploadProgress!==null&&<span className="muted small" role="status">{uploadProgress===100?"Uploaded · sending":"Uploading "+uploadProgress+"%"}</span>}
                   {busy&&uploadXhrRef.current&&<button type="button" className="secondary-button compact" onClick={()=>uploadXhrRef.current?.abort()}>Cancel upload</button>}
                 </div>}
