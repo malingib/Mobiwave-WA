@@ -219,7 +219,7 @@ function MessageMedia({ mediaId, type, filename, tenantId, userId }: { mediaId: 
       if (totalHeader > maxBytes) throw new Error("This attachment exceeds the 8 MB download limit.");
       if (!response.body) throw new Error("The attachment response did not contain a file.");
       const reader = response.body.getReader();
-      const chunks: Uint8Array[] = [];
+      const chunks: ArrayBuffer[] = [];
       let loaded = 0;
       while (true) {
         const { done, value } = await reader.read();
@@ -230,7 +230,9 @@ function MessageMedia({ mediaId, type, filename, tenantId, userId }: { mediaId: 
             await reader.cancel();
             throw new Error("This attachment exceeds the 8 MB download limit.");
           }
-          chunks.push(value);
+          const chunk = new ArrayBuffer(value.byteLength);
+          new Uint8Array(chunk).set(value);
+          chunks.push(chunk);
           setProgress({ loaded, total: totalHeader > 0 ? totalHeader : null });
         }
       }
