@@ -1,5 +1,6 @@
 import { checkTenantFeature, requireUser, requireTenantRole, internalTokenMatches, serviceRoleClient } from "../_shared/auth.ts";
 import { decryptToken } from "../_shared/meta.ts";
+import { verifyMediaUploadToken } from "../_shared/media-upload-token.ts";
 import { emitWebhook } from "../_shared/customer-webhooks.ts";
 import { mostAdvancedMetaStatus } from "../_shared/meta-status.ts";
 import { corsHeaders, json, errorMessage, readRequestJson } from "../_shared/cors.ts";
@@ -74,6 +75,11 @@ Deno.serve(async (request) => {
         const mediaPayload: Record<string, unknown> = {};
         if (mediaId) {
           if (!/^\d{5,80}$/.test(mediaId)) return json({ error: "A valid Meta media ID is required." }, 400);
+          const mediaToken = String(media.token ?? "");
+          const mediaAuthorized = await verifyMediaUploadToken(mediaToken, {
+            tenant_id: tenantId, media_id: mediaId, message_type: type as "image" | "video" | "audio" | "document",
+          });
+          if (!mediaAuthorized) return json({ error: "This uploaded attachment is invalid, expired, or belongs to another workspace. Upload it again." }, 403);
           mediaPayload.id = mediaId;
         } else {
           let mediaUrl: URL;
