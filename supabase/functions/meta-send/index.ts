@@ -69,14 +69,22 @@ Deno.serve(async (request) => {
         payload = { messaging_product: "whatsapp", to: to.replace("+", ""), type: "text", text: { preview_url: false, body: text } };
       } else {
         const media = body[type] && typeof body[type] === "object" ? body[type] : {};
-        let mediaUrl: URL;
-        try { mediaUrl = new URL(String(media.link ?? "")); } catch { return json({ error: "A valid public HTTPS media link is required." }, 400); }
-        if (mediaUrl.protocol !== "https:" || mediaUrl.username || mediaUrl.password) return json({ error: "Media links must use public HTTPS URLs." }, 400);
-        const mediaPayload: Record<string, unknown> = { link: media.link };
+        const mediaId = String(media.id ?? "");
+        const mediaLink = String(media.link ?? "");
+        const mediaPayload: Record<string, unknown> = {};
+        if (mediaId) {
+          if (!/^\\d{5,80}$/.test(mediaId)) return json({ error: "A valid Meta media ID is required." }, 400);
+          mediaPayload.id = mediaId;
+        } else {
+          let mediaUrl: URL;
+          try { mediaUrl = new URL(mediaLink); } catch { return json({ error: "A valid public HTTPS media link or uploaded Meta media ID is required." }, 400); }
+          if (mediaUrl.protocol !== "https:" || mediaUrl.username || mediaUrl.password) return json({ error: "Media links must use public HTTPS URLs." }, 400);
+          mediaPayload.link = mediaLink;
+        }
         if (type === "image" || type === "video" || type === "document") {
           if (media.caption) mediaPayload.caption = String(media.caption).slice(0, 1024);
         }
-        if (type === "document" && media.filename) mediaPayload.filename = String(media.filename).slice(0, 255);
+        if (type === "document" && media.filename) mediaPayload.filename = String(media.filename).replace(/[\\\\/\\r\\n]/g, "_").slice(0, 180);
         payload = { messaging_product: "whatsapp", to: to.replace("+", ""), type, [type]: mediaPayload };
       }
     }
@@ -171,7 +179,13 @@ Deno.serve(async (request) => {
       const { data: savedMessage, error: messageError } = await admin.from("messages").insert({
         tenant_id: tenantId, conversation_id: conversationId, direction: "outbound",
         actor_type: "agent", message_type: type, body: type === "text" ? payload.text.body : type === "template" ? "[Template: " + payload.template.name + "]" : (payload[type]?.caption ?? "[" + type + " message]"),
-        status: initialStatus, meta_message_id: metaMessageId, metadata: { meta_status: initialStatus, outbound_attempt_id: attempt.id },
+        status: initialStatus, meta_message_id: metaMessageId, metadata: {
+          meta_status: initialStatus, outbound_attempt_id: attempt.id,
+          ...(type !== "text" && type !== "template" ? {
+            media_id: payload[type]?.id ?? null,
+            filename: type === "document" ? payload[type]?.filename ?? null : null,
+          } : {}),
+        },
       }).select("id").single();
       if (messageError) {
         console.error("Meta accepted message but history persistence failed", attempt.id, messageError.code);
