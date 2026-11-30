@@ -73,7 +73,7 @@ Deno.serve(async (request) => {
         const mediaLink = String(media.link ?? "");
         const mediaPayload: Record<string, unknown> = {};
         if (mediaId) {
-          if (!/^\\d{5,80}$/.test(mediaId)) return json({ error: "A valid Meta media ID is required." }, 400);
+          if (!/^\d{5,80}$/.test(mediaId)) return json({ error: "A valid Meta media ID is required." }, 400);
           mediaPayload.id = mediaId;
         } else {
           let mediaUrl: URL;
