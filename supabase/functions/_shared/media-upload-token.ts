@@ -39,7 +39,8 @@ export async function verifyMediaUploadToken(token: string, expected: Pick<Media
   if (parts.length !== 2 || !parts[0] || !parts[1]) return false;
   try {
     const key = await signingKey();
-    const valid = await crypto.subtle.verify("HMAC", key, fromBase64Url(parts[1]), encoder.encode(parts[0]));
+    const signature = fromBase64Url(parts[1]).slice().buffer as ArrayBuffer;
+    const valid = await crypto.subtle.verify("HMAC", key, signature, encoder.encode(parts[0]));
     if (!valid) return false;
     const claims = JSON.parse(decoder.decode(fromBase64Url(parts[0]))) as MediaUploadClaims;
     return claims.tenant_id === expected.tenant_id
