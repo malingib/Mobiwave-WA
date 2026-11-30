@@ -145,24 +145,32 @@ function MessageMedia({ mediaId, type, filename, tenantId, userId }: { mediaId: 
       const cacheKey = { tenantId, userId, mediaId };
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
+      const endpoint = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/meta-media`;
+      const requestHeaders = {
+        Authorization: "Bearer " + session.access_token,
+        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+        "Content-Type": "application/json",
+      };
+      // Re-authorize against the server on every open, including local-cache hits.
+      // This checks current tenant role, inbox entitlement and message ownership.
+      const authorization = await fetch(endpoint, {
+        method: "POST",
+        headers: requestHeaders,
+        body: JSON.stringify({ tenant_id: tenantId, media_id: mediaId, authorize_only: true }),
+      });
+      if (!authorization.ok) {
+        let detail = "You no longer have access to this workspace attachment.";
+        try { detail = (await authorization.json()).error || detail; } catch { /* keep safe default */ }
+        throw new Error(detail);
+      }
       const cached = await import("./lib/mediaCache").then(({ getCachedMedia }) => getCachedMedia(cacheKey));
       if (cached) {
-        // Re-check current tenant membership before serving a browser-local copy.
-        const { data: membership, error: membershipError } = await supabase
-          .from("tenant_members").select("tenant_id")
-          .eq("tenant_id", tenantId).eq("user_id", userId).maybeSingle();
-        if (membershipError || !membership) throw new Error("You no longer have access to this workspace attachment.");
         setSource(URL.createObjectURL(cached));
         return;
       }
-      const endpoint = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/meta-media`;
       const response = await fetch(endpoint, {
         method: "POST",
-        headers: {
-          Authorization: "Bearer " + session.access_token,
-          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
-          "Content-Type": "application/json",
-        },
+        headers: requestHeaders,
         body: JSON.stringify({ tenant_id: tenantId, media_id: mediaId, filename }),
       });
       if (!response.ok) {
@@ -184,15 +192,17 @@ function MessageMedia({ mediaId, type, filename, tenantId, userId }: { mediaId: 
     }
   }
 
-  if (source && type === "image") return <img className="message-media-image" src={source} alt={filename || "WhatsApp attachment"}/>;
-  if (source && type === "video") return <video className="message-media-video" controls preload="metadata" src={source}/>;
-  if (source && type === "audio") return <audio controls preload="metadata" src={source}/>;
-  if (source) return <a className="message-media-download" href={source} download={filename || "WhatsApp attachment"}>{filename || "Download attachment"}</a>;
-  return <div className="message-media-placeholder">
+  const label = filename || (type === "image" ? "Image attachment" : type === "video" ? "Video attachment" : type === "audio" ? "Audio attachment" : "Document attachment");
+  if (source && type === "image") return <figure className="message-media-card"><img className="message-media-image" src={source} alt={label}/><figcaption>{label}</figcaption></figure>;
+  if (source && type === "video") return <div className="message-media-card"><video className="message-media-video" controls preload="metadata" playsInline src={source}/><small>{label}</small></div>;
+  if (source && type === "audio") return <div className="message-media-card"><audio controls preload="metadata" src={source}/><small>{label}</small></div>;
+  if (source) return <a className="message-media-download" href={source} download={filename || "WhatsApp attachment"} aria-label={`Download ${label}`}>Download · {label}</a>;
+  return <div className="message-media-placeholder" aria-busy={loading}>
+    <div className="message-media-description"><strong>{label}</strong><small>{type === "image" ? "Image" : type === "video" ? "Video" : type === "audio" ? "Audio" : "File"} shared in this conversation</small></div>
     <button type="button" className="secondary-button compact" onClick={() => void openMedia()} disabled={loading}>
-      {loading ? "Loading attachment…" : type === "image" ? "View image" : type === "audio" ? "Load audio" : type === "video" ? "Load video" : "Download attachment"}
+      {loading ? "Loading attachment…" : error ? "Try again" : type === "image" ? "View image" : type === "audio" ? "Play audio" : type === "video" ? "Play video" : "Download file"}
     </button>
-    {error && <small className="media-error" role="status">{error}</small>}
+    {error && <small className="media-error" role="alert">{error}</small>}
   </div>;
 }
 function planStateLabel(plan: TenantPlan | null) {
