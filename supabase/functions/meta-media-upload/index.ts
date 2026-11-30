@@ -79,7 +79,12 @@ function detectMime(bytes: Uint8Array, filename: string): string | null {
 }
 
 function safeFilename(value: string) {
-  return value.replace(/[\\r\\n"]/g, "_").replace(/[\\/\\\\]/g, "_").slice(0, 180) || "attachment";
+  return value.replaceAll(String.fromCharCode(13), "_")
+    .replaceAll(String.fromCharCode(10), "_")
+    .replaceAll('"', "_")
+    .replaceAll("/", "_")
+    .replaceAll(String.fromCharCode(92), "_")
+    .slice(0, 180) || "attachment";
 }
 
 Deno.serve(async (request) => {
