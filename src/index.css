@@ -5145,3 +5145,350 @@
     right: -.15rem;
   }
 }
+
+
+/* Application-wide responsive pass: workspace, public pages and overlays. */
+@layer components {
+  /* Prevent intrinsic content widths from forcing the application wider than
+     the viewport. This applies to every authenticated route and lazy page. */
+  .app-shell,
+  .app-shell .main,
+  .app-shell .content,
+  .app-shell .content > *,
+  .app-shell .panel,
+  .app-shell .panel-grid-2,
+  .app-shell .panel-grid-3,
+  .app-shell .dashboard-page,
+  .app-shell .dashboard-page > *,
+  .app-shell .page-heading,
+  .app-shell .page-heading > * {
+    min-width: 0;
+  }
+
+  .app-shell img,
+  .app-shell video,
+  .marketing-theme img,
+  .marketing-theme video {
+    max-width: 100%;
+  }
+
+  .app-shell pre,
+  .app-shell code,
+  .app-shell .copyable-value code,
+  .app-shell .endpoint-url,
+  .app-shell .long-value {
+    overflow-wrap: anywhere;
+  }
+
+  .app-shell .content table,
+  .app-shell .source-list,
+  .app-shell .platform-table,
+  .app-shell .billing-table,
+  .app-shell .template-table,
+  .app-shell .table-wrap {
+    max-width: 100%;
+  }
+
+  .app-shell .content input,
+  .app-shell .content select,
+  .app-shell .content textarea,
+  .app-shell .search-field {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .app-shell .content button,
+  .app-shell .content a,
+  .app-shell .topbar button {
+    touch-action: manipulation;
+  }
+
+  /* Tablet: move dense multi-column work areas into readable single columns. */
+  @media (max-width: 1023px) {
+    .app-shell .panel-grid-2,
+    .app-shell .panel-grid-3 {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .app-shell .integration-health,
+    .app-shell .template-management-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .app-shell .invoice-head,
+    .app-shell .payment-head,
+    .app-shell .team-head,
+    .app-shell .invite-head,
+    .app-shell .usage-head {
+      display: none;
+    }
+
+    .app-shell .invoice-row,
+    .app-shell .payment-row,
+    .app-shell .team-row,
+    .app-shell .invite-row,
+    .app-shell .usage-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: .55rem 1rem;
+    }
+
+    .app-shell .content .panel-grid-2 > *,
+    .app-shell .content .panel-grid-3 > * {
+      width: 100%;
+    }
+  }
+
+  /* Phones and narrow tablets. */
+  @media (max-width: 768px) {
+    .app-shell { width: 100%; overflow-x: clip; }
+    .app-shell .main { width: 100%; min-width: 0; min-height: 100dvh; }
+    .app-shell .topbar {
+      position: sticky;
+      height: 3.75rem;
+      min-height: 3.75rem;
+      padding: 0 .75rem;
+      gap: .5rem;
+    }
+    .app-shell .topbar > .icon-btn { width: 2.4rem; height: 2.4rem; flex: none; }
+    .app-shell .topbar-search { min-width: 0; max-width: none; flex: 1 1 auto; }
+    .app-shell .topbar-search input { min-width: 0; width: 100%; font-size: 16px; }
+    .app-shell .top-actions { flex: none; gap: .25rem; }
+    .app-shell .top-actions > .environment { display: none; }
+    .app-shell .topbar-profile { flex: none; padding: .2rem; }
+    .app-shell .topbar-profile-copy { display: none !important; }
+    .app-shell .topbar-status-pill { display: none !important; }
+    .app-shell .page-crumbs {
+      min-width: 0;
+      padding: .65rem .85rem 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-size: .7rem;
+    }
+    .app-shell .page-crumbs > span:not(:first-child),
+    .app-shell .page-crumbs > svg { display: none; }
+    .app-shell .content {
+      width: 100%;
+      max-width: 100%;
+      padding: .85rem .8rem 1.25rem;
+      gap: .9rem;
+    }
+    .app-shell .page-heading {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: .75rem;
+    }
+    .app-shell .page-heading h1,
+    .app-shell .dashboard-page h1 { font-size: 1.35rem; line-height: 1.2; }
+    .app-shell .page-description { max-width: none; }
+    .app-shell .page-heading > div:last-child {
+      width: 100%;
+      flex-wrap: wrap;
+    }
+    .app-shell .page-heading > div:last-child > button,
+    .app-shell .page-heading > div:last-child > a { max-width: 100%; }
+    .app-shell .section-header {
+      align-items: stretch;
+      flex-direction: column;
+      gap: .65rem;
+    }
+    .app-shell .section-header > *,
+    .app-shell .section-header .search-field { width: 100%; min-width: 0; }
+    .app-shell .panel { border-radius: 10px; }
+    .app-shell .panel > header { padding: .95rem 1rem .25rem; }
+    .app-shell .panel > div:last-child:not(.kpi-body) { min-width: 0; }
+    .app-shell .form-panel { padding: 1rem; }
+    .app-shell .form-grid { grid-template-columns: minmax(0, 1fr); }
+    .app-shell .form-actions {
+      align-items: stretch;
+      flex-direction: column;
+      gap: .65rem;
+    }
+    .app-shell .form-actions > button,
+    .app-shell .form-actions > .primary-button { width: 100%; }
+    .app-shell .content .btn,
+    .app-shell .content .primary-button,
+    .app-shell .content .secondary-button { min-height: 2.65rem; }
+    .app-shell .content input:not([type="checkbox"]),
+    .app-shell .content select,
+    .app-shell .content textarea,
+    .app-shell .search-field { font-size: 16px; }
+    .app-shell .content .checkbox-line { align-items: flex-start; }
+    .app-shell .content .consent-summary {
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: .5rem;
+    }
+    .app-shell .consent-summary-note { flex-basis: 100%; }
+    .app-shell .integration-health,
+    .app-shell .template-management-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .app-shell .kpi-body,
+    .app-shell .overview-page .kpi-card > .kpi-body { padding: .9rem; gap: .65rem; }
+    .app-shell .kpi-icon,
+    .app-shell .overview-page .kpi-card .kpi-icon { width: 2.5rem; height: 2.5rem; }
+    .app-shell .kpi-value,
+    .app-shell .overview-page .kpi-card .kpi-value { font-size: 1.25rem; }
+    .app-shell .kpi-delta { white-space: normal; text-align: right; }
+    .app-shell .footer { padding: .85rem 1rem; }
+
+    /* Inbox behaves as a two-step mobile screen: list, then conversation.
+       The existing Back to conversations control returns to the list. */
+    .app-shell .inbox-content { min-height: 0; }
+    .app-shell .inbox-page-header {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: .6rem;
+    }
+    .app-shell .inbox-layout {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-height: 0;
+    }
+    .app-shell .conversation-list,
+    .app-shell .chat-panel {
+      width: 100%;
+      height: auto;
+      min-height: 0;
+      max-height: none;
+    }
+    .app-shell .inbox-layout:not(.has-selection) .chat-panel { display: none; }
+    .app-shell .inbox-layout.has-selection .conversation-list { display: none; }
+    .app-shell .inbox-layout.has-selection .chat-panel {
+      display: flex;
+      min-height: min(72dvh, 760px);
+      height: calc(100dvh - 10rem);
+      max-height: 760px;
+    }
+    .app-shell .inbox-filters { padding: .65rem .75rem; }
+    .app-shell .inbox-filter-row {
+      align-items: stretch;
+      flex-direction: column;
+    }
+    .app-shell .inbox-status-tabs {
+      display: flex;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .app-shell .inbox-status-tabs button { flex: 0 0 auto; }
+    .app-shell .inbox-filter-row select { width: 100%; }
+    .app-shell .conversation-list { max-height: calc(100dvh - 12rem); overflow-y: auto; }
+    .app-shell .chat-header {
+      flex-wrap: wrap;
+      gap: .5rem;
+      padding: .7rem .75rem;
+    }
+    .app-shell .inbox-back-button { flex: 0 0 100%; width: fit-content; }
+    .app-shell .chat-contact-heading { min-width: 0; flex: 1; }
+    .app-shell .chat-contact-heading strong,
+    .app-shell .chat-contact-heading span { overflow-wrap: anywhere; }
+    .app-shell .chat-head-actions { flex-wrap: wrap; justify-content: flex-end; }
+    .app-shell .chat-messages { flex: 1; min-height: 0; padding: .85rem .7rem; }
+    .app-shell .message-bubble { max-width: min(88%, 34rem); overflow-wrap: anywhere; }
+    .app-shell .chat-reply {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: .5rem;
+      padding: .65rem;
+    }
+    .app-shell .chat-reply-body { width: 100%; min-width: 0; }
+    .app-shell .chat-reply textarea { min-height: 5.5rem; max-height: 10rem; font-size: 16px; }
+    .app-shell .chat-reply > .primary-button { margin-left: auto; min-width: 6rem; }
+    .app-shell .chat-attachment-row { max-width: calc(100% - .8rem); }
+    .app-shell .composer-selected-file { max-width: calc(100vw - 7rem); }
+
+    /* Dense row-based tables remain readable without forcing page overflow. */
+    .app-shell .source-list,
+    .app-shell .platform-table,
+    .app-shell .billing-table,
+    .app-shell .template-table,
+    .app-shell .table-wrap {
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .app-shell .source-table-head { display: none !important; }
+    .app-shell .source-row {
+      display: flex !important;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: .55rem .8rem;
+      padding: .85rem .9rem;
+    }
+    .app-shell .source-row > * { min-width: 0; max-width: 100%; }
+    .app-shell .source-main { flex: 1 1 100%; }
+    .app-shell .source-text { min-width: 0; overflow-wrap: anywhere; }
+    .app-shell .row-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .app-shell .row-actions > button { flex: 1 1 auto; }
+    .app-shell .template-table-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: .5rem .8rem;
+      padding: .85rem .9rem;
+    }
+    .app-shell .template-table-row > * { min-width: 0; }
+    .app-shell .content table { min-width: 34rem; }
+    .app-shell .content .overflow-x-auto { max-width: 100%; -webkit-overflow-scrolling: touch; }
+
+    /* Dialogs fit within the visual viewport and keep their actions reachable. */
+    .modal-panel {
+      width: calc(100vw - 1rem);
+      max-width: none;
+      max-height: calc(100dvh - 1rem);
+      margin: .5rem;
+      border-radius: 12px;
+    }
+    .campaign-modal { gap: .8rem; padding: .9rem; }
+    .campaign-detail-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .modal-head { gap: .5rem; }
+    .modal-head-copy { min-width: 0; overflow-wrap: anywhere; }
+    .modal-head-copy h2 { font-size: 1.05rem; }
+  }
+
+  @media (max-width: 480px) {
+    .app-shell .topbar { padding-inline: .55rem; gap: .35rem; }
+    .app-shell .topbar-search { padding-inline: .55rem; }
+    .app-shell .topbar-search input { font-size: 16px; }
+    .app-shell .content { padding-inline: .65rem; }
+    .app-shell .integration-health,
+    .app-shell .template-management-stats { grid-template-columns: minmax(0, 1fr); }
+    .app-shell .kpi-grid,
+    .app-shell .overview-page .grid,
+    .app-shell .dashboard-page .grid { grid-template-columns: minmax(0, 1fr); }
+    .app-shell .campaign-detail-stats { grid-template-columns: minmax(0, 1fr); }
+    .app-shell .campaign-detail-stat { flex-direction: row; align-items: center; justify-content: space-between; }
+    .app-shell .modal-head { align-items: flex-start; }
+    .app-shell .modal-head-actions { flex: none; }
+    .app-shell .conversation-summary-top { gap: .4rem; }
+    .app-shell .conversation-summary-top strong { overflow-wrap: anywhere; }
+    .app-shell .chat-head-actions > * { max-width: 100%; }
+    .app-shell .composer-selected-file { max-width: calc(100vw - 5.5rem); }
+  }
+
+  /* Public marketing and pricing routes: nav, hero, feature grids and footer. */
+  @media (max-width: 768px) {
+    .marketing-theme { overflow-x: clip; }
+    .marketing-theme section { min-width: 0; }
+    .marketing-theme h1 { font-size: clamp(2rem, 8vw, 3rem); line-height: 1.08; }
+    .marketing-theme h2 { font-size: clamp(1.35rem, 5.5vw, 2rem); line-height: 1.15; }
+    .marketing-theme .marketing-nav,
+    .marketing-theme header { min-width: 0; }
+    .marketing-theme .marketing-nav { grid-template-columns: auto 1fr auto; }
+    .marketing-theme footer,
+    .marketing-theme .marketing-footer { gap: 1.25rem; }
+  }
+  @media (max-width: 480px) {
+    .marketing-theme .mx-auto.max-w-\\[80rem\\],
+    .marketing-theme .mx-auto.max-w-\\[1240px\\] { padding-inline: 1rem; }
+    .marketing-theme .grid { min-width: 0; }
+    .marketing-theme .btn,
+    .marketing-theme a.btn { max-width: 100%; white-space: normal; }
+  }
+}
