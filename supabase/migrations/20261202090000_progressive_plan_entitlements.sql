@@ -13,7 +13,7 @@ alter table public.platform_billing_tiers
 
 -- Migrate the legacy Starter/Basic/Pro catalogue only when it is present.
 -- Do not rename a canonical Basic row when Professional/Business already exist.
-do $
+do $block$
 begin
   if exists (select 1 from public.platform_billing_tiers where slug = 'starter')
      and not exists (select 1 from public.platform_billing_tiers where slug = 'professional') then
@@ -26,7 +26,7 @@ begin
     update public.platform_billing_tiers set slug = 'business', name = 'Business' where slug = 'pro';
   end if;
 end;
-$;
+$block$;
 
 insert into public.platform_billing_tiers
 (name,slug,description,currency,monthly_price_minor,setup_fee_minor,optional_setup_fee_minor,active,is_public,display_order,featured,
@@ -56,7 +56,7 @@ language sql
 stable
 security definer
 set search_path = public, pg_temp
-as $
+as $public_tiers$
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', t.id, 'slug', t.slug, 'name', t.name, 'description', t.description,
     'currency', t.currency, 'monthly_price_minor', t.monthly_price_minor,
@@ -67,7 +67,7 @@ as $
     'feature_flags', t.feature_flags
   ) order by t.display_order, t.name), '[]'::jsonb)
   from public.platform_billing_tiers t where t.active and t.is_public;
-$;
+$public_tiers$;
 
 create or replace function public.platform_billing_save_tier_catalog(
  p_id uuid,p_name text,p_slug text,p_description text,p_currency text,p_monthly_price_minor bigint,
@@ -147,7 +147,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $ai_guard$
 begin
   if new.ai_enabled and exists (
     select 1
