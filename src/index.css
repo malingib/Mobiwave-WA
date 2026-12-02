@@ -5267,7 +5267,7 @@
       text-overflow: ellipsis;
       font-size: .7rem;
     }
-    .app-shell .page-crumbs > span:not(:first-child),
+    .app-shell .page-crumbs > span:first-child,
     .app-shell .page-crumbs > svg { display: none; }
     .app-shell .content {
       width: 100%;
