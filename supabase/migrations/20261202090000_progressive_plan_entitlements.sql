@@ -1,6 +1,12 @@
 -- Progressive MobiWave WA plan catalogue and backend entitlement vocabulary.
 begin;
 
+alter table public.platform_billing_tiers
+  add column if not exists optional_setup_fee_minor bigint not null default 0;
+alter table public.platform_billing_tiers
+  add constraint platform_billing_tiers_optional_setup_fee_check
+  check (optional_setup_fee_minor >= 0);
+
 update public.platform_billing_tiers set slug = 'legacy-' || slug
 where slug in ('starter', 'basic', 'pro');
 
@@ -14,8 +20,10 @@ set name = case slug when 'legacy-starter' then 'Basic' when 'legacy-basic' then
     when 'legacy-pro' then 'Advanced customer operations with AI and automation.' else description end,
   monthly_price_minor = case slug when 'legacy-starter' then 300000 when 'legacy-basic' then 500000
     when 'legacy-pro' then 800000 else monthly_price_minor end,
-  setup_fee_minor = case when slug in ('legacy-starter','legacy-basic','legacy-pro') then 500000
+  setup_fee_minor = case when slug in ('legacy-starter','legacy-basic','legacy-pro') then 0
     when slug = 'enterprise' then 3000000 else setup_fee_minor end,
+  optional_setup_fee_minor = case when slug in ('legacy-starter','legacy-basic','legacy-pro') then 500000
+    when slug = 'enterprise' then 0 else optional_setup_fee_minor end,
   max_team_members = case slug when 'legacy-starter' then 1 when 'legacy-basic' then 2
     when 'legacy-pro' then 5 when 'enterprise' then 0 else max_team_members end,
   monthly_message_limit = case slug when 'legacy-starter' then 5000 when 'legacy-basic' then 20000
@@ -29,23 +37,23 @@ set name = case slug when 'legacy-starter' then 'Basic' when 'legacy-basic' then
 where slug in ('legacy-starter','legacy-basic','legacy-pro','enterprise');
 
 insert into public.platform_billing_tiers
-(name,slug,description,currency,monthly_price_minor,setup_fee_minor,active,is_public,display_order,featured,
+(name,slug,description,currency,monthly_price_minor,setup_fee_minor,optional_setup_fee_minor,active,is_public,display_order,featured,
  feature_highlights,feature_flags,max_team_members,monthly_message_limit)
 values
-('Basic','basic','Essential WhatsApp operations for one user.','KES',300000,500000,true,true,10,false,
+('Basic','basic','Essential WhatsApp operations for one user.','KES',300000,0,500000,true,true,10,false,
  array['1 user','Developer API included'],
  '{"inbox":true,"contacts":true,"templates":true,"campaigns":true,"api":true,"webhooks":false,"ai":false,"automations":false}',1,5000),
-('Professional','professional','WhatsApp operations for a small team.','KES',500000,500000,true,true,20,false,
+('Professional','professional','WhatsApp operations for a small team.','KES',500000,0,500000,true,true,20,false,
  array['2 users','Developer API and webhooks included'],
  '{"inbox":true,"contacts":true,"templates":true,"campaigns":true,"api":true,"webhooks":true,"ai":false,"automations":false}',2,20000),
-('Business','business','Advanced customer operations with AI and automation.','KES',800000,500000,true,true,30,true,
+('Business','business','Advanced customer operations with AI and automation.','KES',800000,0,500000,true,true,30,true,
  array['5 users','AI assistant and automations included'],
  '{"inbox":true,"contacts":true,"templates":true,"campaigns":true,"api":true,"webhooks":true,"ai":true,"automations":true}',5,100000),
-('Enterprise','enterprise','Full platform access for larger teams and custom requirements.','KES',2000000,3000000,true,true,40,false,
+('Enterprise','enterprise','Full platform access for larger teams and custom requirements.','KES',2000000,3000000,0,true,true,40,false,
  array['Unlimited users','Advanced AI, automations and priority support'],
  '{"inbox":true,"contacts":true,"templates":true,"campaigns":true,"api":true,"webhooks":true,"ai":true,"automations":true}',0,0)
 on conflict (slug) do update set name=excluded.name, description=excluded.description,
- currency=excluded.currency, monthly_price_minor=excluded.monthly_price_minor, setup_fee_minor=excluded.setup_fee_minor,
+ currency=excluded.currency, monthly_price_minor=excluded.monthly_price_minor, setup_fee_minor=excluded.setup_fee_minor,optional_setup_fee_minor=excluded.optional_setup_fee_minor,
  active=true,is_public=true,display_order=excluded.display_order,featured=excluded.featured,
  feature_highlights=excluded.feature_highlights,feature_flags=excluded.feature_flags,
  max_team_members=excluded.max_team_members,monthly_message_limit=excluded.monthly_message_limit,updated_at=now();
