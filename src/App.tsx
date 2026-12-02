@@ -394,7 +394,7 @@ export default function App() {
   const [password, setPassword] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaResetKey, setCaptchaResetKey] = useState(0);
-  const [signupStep, setSignupStep] = useState<0 | 1 | 2 | 3>(0);
+  const [signupStep, setSignupStep] = useState<0 | 1 | 2 | 3 | 4>(0);
   const [signupFullName, setSignupFullName] = useState("");
   const [signupPhone, setSignupPhone] = useState("");
   const [signupCode, setSignupCode] = useState("");
@@ -1169,7 +1169,7 @@ export default function App() {
         countryCode: signupCountryCode, website: signupWebsite.trim(), workspaceName: signupWorkspaceName.trim(),
         workspaceSlug: slug, termsAccepted: true, privacyPolicyVersion: "2026-12-02",
       });
-      setSignupStep(1);
+      setSignupStep(2);
       setNotice("Verification code sent. It expires in five minutes.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not send the verification code.");
@@ -1187,7 +1187,7 @@ export default function App() {
     try {
       await signupRequest({ action: "verify", captchaToken, email: normalizeEmail(email), phone: signupPhone.trim(), code: signupCode.trim() });
       setSignupPhoneVerified(true);
-      setSignupStep(2);
+      setSignupStep(3);
       setNotice("Phone number verified. Continue to create your account.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Phone verification could not be completed.");
@@ -1234,7 +1234,7 @@ export default function App() {
           return;
         }
       }
-      setSignupStep(3);
+      setSignupStep(4);
       setNotice("Phone verified. Check your email to confirm your account before signing in.");
     } catch (error) {
       console.error("MobiWave WA signup request failed:", error);
@@ -1805,7 +1805,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
           <div className="auth-story-footer"><ShieldCheck size={15}/> Official Meta Cloud API connectivity <span>·</span> Built by MobiWave Innovations Ltd</div>
         </section>
         <section className="auth-form-side">
-          <form className="auth-form-card" onSubmit={forgotMode ? sendPasswordReset : authMode === "signup" ? signupStep === 0 ? sendSignupOtp : signupStep === 1 ? verifySignupOtp : createSignupAccount : signIn}>
+          <form className="auth-form-card" onSubmit={forgotMode ? sendPasswordReset : authMode === "signup" ? signupStep === 0 ? continueSignupPersonal : signupStep === 1 ? sendSignupOtp : signupStep === 2 ? verifySignupOtp : createSignupAccount : signIn}>
             <div className="auth-mobile-brand"><Brand /></div>
             <h2>{forgotMode ? "Reset your password" : authMode === "signin" ? "Welcome back" : signupStep === 3 ? "Confirm your email" : signupStep === 1 ? "Verify your phone" : signupStep === 2 ? "Phone verified" : "Create your account"}</h2>
             <p className="auth-form-description">{forgotMode ? "Enter the email address linked to your account and we’ll send a password-reset link if it exists." : authMode === "signin" ? "Pick up where your team left off." : signupStep === 3 ? "Your phone is verified. Use the confirmation link sent to your work email, then sign in to finish workspace setup." : signupStep === 1 ? "Enter the six-digit code sent to your mobile number. It expires in five minutes." : signupStep === 2 ? "Your phone number is verified. Create your account to continue." : "A few details to set up your organisation securely."}
@@ -1819,12 +1819,16 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
               <div className="auth-input-wrap"><input id="signup-full-name" value={signupFullName} onChange={(e) => setSignupFullName(e.target.value)} autoComplete="name" maxLength={120} required placeholder="Your full name" /></div>
               <label htmlFor="signup-phone">Mobile number</label>
               <div className="auth-input-wrap"><input id="signup-phone" type="tel" value={signupPhone} onChange={(e) => setSignupPhone(e.target.value)} autoComplete="tel" maxLength={16} required placeholder="+2547XXXXXXXX" /></div>
+              <div className="auth-password-label"><label htmlFor="auth-password">Password</label></div>
+              <div className="auth-input-wrap"><LockKeyhole size={17}/><input id="auth-password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required placeholder="At least 12 characters" /><button type="button" className="auth-password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div>
+            </>}
+            {!forgotMode && authMode === "signup" && signupStep === 1 && <>
               <label htmlFor="signup-company">Company / organisation</label>
               <div className="auth-input-wrap"><input id="signup-company" value={signupCompanyName} onChange={(e) => setSignupCompanyName(e.target.value)} maxLength={160} required placeholder="Organisation name" /></div>
               <label htmlFor="signup-business-type">Business type</label>
               <div className="auth-input-wrap"><select id="signup-business-type" value={signupBusinessType} onChange={(e) => setSignupBusinessType(e.target.value)}><option value="business">Business</option><option value="nonprofit">Non-profit</option><option value="government">Government</option><option value="education">Education</option><option value="other">Other</option></select></div>
               <label htmlFor="signup-country">Country</label>
-              <div className="auth-input-wrap"><select id="signup-country" value={signupCountryCode} onChange={(e) => setSignupCountryCode(e.target.value)}><option value="KE">Kenya</option><option value="UG">Uganda</option><option value="TZ">Tanzania</option><option value="RW">Rwanda</option><option value="ET">Ethiopia</option><option value="NG">Nigeria</option><option value="ZA">South Africa</option><option value="GB">United Kingdom</option><option value="US">United States</option><option value="OTHER">Other</option></select></div>
+              <div className="auth-input-wrap"><select id="signup-country" value={signupCountryCode} onChange={(e) => setSignupCountryCode(e.target.value)}><option value="KE">Kenya</option><option value="UG">Uganda</option><option value="TZ">Tanzania</option><option value="RW">Rwanda</option><option value="ET">Ethiopia</option><option value="NG">Nigeria</option><option value="ZA">South Africa</option><option value="GB">United Kingdom</option><option value="US">United States</option><option value="ZZ">Other</option></select></div>
               <label htmlFor="signup-website">Website <span className="text-muted">(optional)</span></label>
               <div className="auth-input-wrap"><input id="signup-website" type="url" value={signupWebsite} onChange={(e) => setSignupWebsite(e.target.value)} maxLength={2048} placeholder="https://example.com" /></div>
               <label htmlFor="signup-workspace">Workspace name</label>
@@ -1832,19 +1836,17 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
               <label htmlFor="signup-workspace-slug">Workspace URL</label>
               <div className="auth-input-wrap"><input id="signup-workspace-slug" value={signupWorkspaceSlug} onChange={(e) => setSignupWorkspaceSlug(e.target.value.toLowerCase())} maxLength={64} required placeholder="your-workspace" /></div>
               <label className="auth-terms-row"><input type="checkbox" checked={signupTermsAccepted} onChange={(e) => setSignupTermsAccepted(e.target.checked)} /> <span>I agree to the <a href="https://mobiwave.co.ke/terms" target="_blank" rel="noreferrer">Terms of Service</a> and <a href="https://mobiwave.co.ke/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.</span></label>
-              <div className="auth-password-label"><label htmlFor="auth-password">Password</label></div>
-              <div className="auth-input-wrap"><LockKeyhole size={17}/><input id="auth-password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required placeholder="At least 12 characters" /><button type="button" className="auth-password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div>
             </>}
-            {!forgotMode && authMode === "signup" && signupStep === 1 && <>
+            {!forgotMode && authMode === "signup" && signupStep === 2 && <>
               <p className="auth-form-description">Code sent to <strong>{signupPhone}</strong></p>
               <label htmlFor="signup-otp">Six-digit verification code</label>
               <div className="auth-input-wrap"><input id="signup-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={signupCode} onChange={(e) => setSignupCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))} required placeholder="000000" /></div>
               <button type="button" className="auth-text-link" onClick={() => void sendSignupOtp()} disabled={busy}>Resend code (60-second cooldown)</button>
             </>}
-            {!forgotMode && authMode === "signup" && signupStep === 2 && <div className="auth-feedback" role="status">Phone verified. Your workspace will only be provisioned after email confirmation.</div>}
-            {!forgotMode && authMode === "signup" && signupStep === 3 && <div className="auth-feedback" role="status">Check your inbox and spam folder for the confirmation email. Your workspace has not been provisioned yet.</div>}
-            {TURNSTILE_SITE_KEY && (authMode === "signin" || forgotMode || signupStep < 3) && <TurnstileWidget key={captchaResetKey} siteKey={TURNSTILE_SITE_KEY} resetKey={captchaResetKey} onVerify={setCaptchaToken} onExpire={() => setCaptchaToken("")} onError={() => { setCaptchaToken(""); setNotice("Bot-protection verification could not load. Refresh the page and try again."); }} />}
-            {signupStep !== 3 && <button className="auth-submit" disabled={busy || Boolean(TURNSTILE_SITE_KEY && !captchaToken) || (authMode === "signup" && (!TURNSTILE_SITE_KEY || (signupStep === 2 && !signupPhoneVerified)))}>{busy ? "Please wait…" : forgotMode ? "Send reset link" : authMode === "signin" ? "Sign in securely" : signupStep === 0 ? "Send phone verification code" : signupStep === 1 ? "Verify phone" : "Create account"} <ArrowUpRight size={16}/></button>}
+            {!forgotMode && authMode === "signup" && signupStep === 3 && <div className="auth-feedback" role="status">Phone verified. Your workspace will only be provisioned after email confirmation.</div>}
+            {!forgotMode && authMode === "signup" && signupStep === 4 && <div className="auth-feedback" role="status">Check your inbox and spam folder for the confirmation email. Your workspace has not been provisioned yet.</div>}
+            {TURNSTILE_SITE_KEY && (authMode === "signin" || forgotMode || (authMode === "signup" && signupStep > 0 && signupStep < 4)) && <TurnstileWidget key={captchaResetKey} siteKey={TURNSTILE_SITE_KEY} resetKey={captchaResetKey} onVerify={setCaptchaToken} onExpire={() => setCaptchaToken("")} onError={() => { setCaptchaToken(""); setNotice("Bot-protection verification could not load. Refresh the page and try again."); }} />}
+            {signupStep !== 4 && <button className="auth-submit" disabled={busy || Boolean(TURNSTILE_SITE_KEY && !captchaToken) || (authMode === "signup" && signupStep > 0 && (!TURNSTILE_SITE_KEY || (signupStep === 3 && !signupPhoneVerified)))}>{busy ? "Please wait…" : forgotMode ? "Send reset link" : authMode === "signin" ? "Sign in securely" : signupStep === 0 ? "Continue" : signupStep === 1 ? "Send phone verification code" : signupStep === 2 ? "Verify phone" : "Create account"} <ArrowUpRight size={16}/></button>}
             {notice && <div className="auth-feedback" role="status">{notice}</div>}
             {forgotMode ? <button type="button" className="auth-mode-switch" onClick={() => { setForgotMode(false); resetAuthChallenge(); setNotice(""); }}> <ArrowLeft size={14}/> Back to sign in</button> : <div className="auth-mode-prompt"><span>{authMode === "signin" ? "New to MobiWave WA?" : "Already have an account?"}</span><button type="button" className="auth-text-link" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setSignupStep(0); setSignupPhoneVerified(false); resetAuthChallenge(); setNotice(""); setForgotMode(false); }}>{authMode === "signin" ? "Create an account" : "Sign in instead"}</button></div>}
             <div className="auth-assurance"><ShieldCheck size={15}/><span>Your business account is protected by authenticated access and separate account data.</span></div>
