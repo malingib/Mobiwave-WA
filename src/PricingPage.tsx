@@ -74,7 +74,7 @@ export default function PricingPage() {
                 Choose your plan. <span className="text-brand-600">Scale your business.</span>
               </h1>
               <p className="mx-auto mt-5 max-w-2xl text-[16.5px] leading-relaxed text-ink-500">
-                Manage WhatsApp conversations, contacts and campaigns in one business account. Our platform fee covers workspace management, team collaboration, and shared inbox features. Meta message charges are billed separately by WhatsApp.
+                Manage WhatsApp conversations, contacts, campaigns and integrations in one workspace. Developer API access is included in every plan; AI and automations start with Business. Meta message charges are billed separately by WhatsApp.
               </p>
               <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 text-[13.5px] font-medium text-ink-600">
                 <span className="flex items-center gap-2"><ShieldCheck size={15} className="text-brand-600" /> Official Meta Cloud API</span>
@@ -158,7 +158,11 @@ export default function PricingPage() {
                     <span className={"text-[13px] " + (plan.featured ? "text-brand-200" : "text-ink-400")}>/ month*</span>
                   </div>
                   <p className={"mt-2 text-[12.5px] " + (plan.featured ? "text-brand-100/85" : "text-ink-500")}>
-                    Optional onboarding and integration assistance is available on request and is billed separately only after you approve the quote.
+                    {plan.setup_fee_minor > 0
+                      ? plan.slug === "enterprise"
+                        ? `One-time setup: ${formatMoney(plan.setup_fee_minor, plan.currency)} (required)`
+                        : `Optional one-time setup: ${formatMoney(plan.setup_fee_minor, plan.currency)}`
+                      : "No setup fee"}
                   </p>
                   <p className={`mt-1 text-[12px] ${plan.featured ? "text-brand-100/75" : "text-ink-400"}`}>
                     + 1,000 free Meta messages per phone number/month
@@ -179,7 +183,7 @@ export default function PricingPage() {
                   </h3>
                   <ul className="flex flex-col gap-2.5">
                     <Feature onDark={plan.featured} label="Official WhatsApp Business API" enabled />
-                    {[["inbox", "Shared inbox"], ["contacts", "Contact management"], ["templates", "Template management"], ["campaigns", "Campaigns"], ["api", "Developer API"], ["webhooks", "Customer webhooks"], ["ai", "AI assistant"], ["automations", "Advanced automations"]].map(([key, label]) => <Feature key={key} onDark={plan.featured} label={label} enabled={plan.feature_flags?.[key] ?? false} />)}
+                    {[["inbox", "Shared inbox"], ["contacts", "Contact management"], ["templates", "Template management"], ["campaigns", plan.slug === "basic" ? "Campaign tools (starter access)" : "Campaign management"], ["api", "Developer API (all plans)"], ["webhooks", "Customer webhooks"], ["ai", "AI assistant (Business and Enterprise)"], ["automations", "Automations (Business and Enterprise)"]].map(([key, label]) => <Feature key={key} onDark={plan.featured} label={label} enabled={key === "api" ? true : (plan.feature_flags?.[key] ?? false)} />)}
                     <Feature onDark={plan.featured} label={plan.max_team_members > 0 ? `Maximum team size: ${plan.max_team_members} users` : "No fixed team size cap"} enabled />
                     <Feature onDark={plan.featured} label={plan.monthly_message_limit > 0 ? `Up to ${new Intl.NumberFormat("en-KE").format(plan.monthly_message_limit)} platform messages / month` : "No fixed platform message cap"} enabled />
                     {plan.feature_highlights.map((feature) => <Feature key={feature} onDark={plan.featured} label={feature} enabled />)}
