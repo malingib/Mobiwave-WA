@@ -6,7 +6,7 @@ import { Reveal } from "./components/ui";
 
 type Plan = {
   id: string; slug: string; name: string; description: string; currency: string;
-  monthly_price_minor: number; setup_fee_minor: number; featured: boolean;
+  monthly_price_minor: number; setup_fee_minor: number; optional_setup_fee_minor: number; featured: boolean;
   max_team_members: number; monthly_message_limit: number; feature_flags: Record<string, boolean>;
   feature_highlights: string[];
 };
@@ -159,10 +159,10 @@ export default function PricingPage() {
                   </div>
                   <p className={"mt-2 text-[12.5px] " + (plan.featured ? "text-brand-100/85" : "text-ink-500")}>
                     {plan.setup_fee_minor > 0
-                      ? plan.slug === "enterprise"
-                        ? `One-time setup: ${formatMoney(plan.setup_fee_minor, plan.currency)} (required)`
-                        : `Optional one-time setup: ${formatMoney(plan.setup_fee_minor, plan.currency)}`
-                      : "No setup fee"}
+                      ? `One-time setup: ${formatMoney(plan.setup_fee_minor, plan.currency)} (required)`
+                      : plan.optional_setup_fee_minor > 0
+                        ? `Optional one-time setup: ${formatMoney(plan.optional_setup_fee_minor, plan.currency)}`
+                        : "No setup fee"}
                   </p>
                   <p className={`mt-1 text-[12px] ${plan.featured ? "text-brand-100/75" : "text-ink-400"}`}>
                     + 1,000 free Meta messages per phone number/month
