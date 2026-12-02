@@ -16,7 +16,7 @@ test("rejects malformed email before calling Supabase Auth", async ({ page }) =>
   expect(authRequests).toBe(0);
 });
 
-test("rejects weak signup passwords before calling Supabase Auth", async ({ page }) => {
+test("validates personal signup details before moving to company setup", async ({ page }) => {
   let authRequests = 0;
   await page.route("**/auth/v1/**", async (route) => {
     authRequests += 1;
@@ -25,9 +25,21 @@ test("rejects weak signup passwords before calling Supabase Auth", async ({ page
 
   await page.goto("/login?mode=signup");
   await page.locator("#auth-email").fill("new.user@example.com");
-  await page.locator("#auth-password").fill("lowercaseonly123");
-  await page.getByRole("button", { name: /create account/i }).click();
+  await page.locator("#signup-full-name").fill("New User");
+  await page.locator("#signup-phone").fill("12345");
+  await page.getByRole("button", { name: /continue/i }).click();
 
-  await expect(page.locator(".auth-feedback")).toContainText("uppercase letters");
+  await expect(page.locator(".auth-feedback")).toContainText("international format");
   expect(authRequests).toBe(0);
+});
+
+test("advances to company details only after valid personal signup inputs", async ({ page }) => {
+  await page.goto("/login?mode=signup");
+  await page.locator("#auth-email").fill("new.user@example.com");
+  await page.locator("#signup-full-name").fill("New User");
+  await page.locator("#signup-phone").fill("+254712345678");
+  await page.getByRole("button", { name: /continue/i }).click();
+
+  await expect(page.locator("#signup-company")).toBeVisible();
+  await expect(page.locator("#signup-business-type")).toBeVisible();
 });
