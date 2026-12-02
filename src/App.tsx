@@ -394,6 +394,18 @@ export default function App() {
   const [password, setPassword] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaResetKey, setCaptchaResetKey] = useState(0);
+  const [signupStep, setSignupStep] = useState<0 | 1 | 2 | 3>(0);
+  const [signupFullName, setSignupFullName] = useState("");
+  const [signupPhone, setSignupPhone] = useState("");
+  const [signupCode, setSignupCode] = useState("");
+  const [signupCompanyName, setSignupCompanyName] = useState("");
+  const [signupBusinessType, setSignupBusinessType] = useState("business");
+  const [signupCountryCode, setSignupCountryCode] = useState("KE");
+  const [signupWebsite, setSignupWebsite] = useState("");
+  const [signupWorkspaceName, setSignupWorkspaceName] = useState("");
+  const [signupWorkspaceSlug, setSignupWorkspaceSlug] = useState("");
+  const [signupTermsAccepted, setSignupTermsAccepted] = useState(false);
+  const [signupPhoneVerified, setSignupPhoneVerified] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
   const [profileName, setProfileName] = useState("");
@@ -1125,6 +1137,113 @@ export default function App() {
     setUploadProgress(null);
   }, [selectedConversation, tenantId]);
   useEffect(() => { window.scrollTo(0, 0); }, [view]);
+  async function signupRequest(payload: Record<string, unknown>) {
+    if (!supabase) throw new Error("Authentication service is unavailable.");
+    const { data, error } = await supabase.functions.invoke("signup-verification", { body: payload });
+    if (error || !data?.ok) throw new Error(data?.error || "Signup verification could not be completed. Try again.");
+    return data;
+  }
+  function resetAuthChallenge() {
+    setCaptchaToken("");
+    setCaptchaResetKey((value) => value + 1);
+  }
+  async function sendSignupOtp(event: FormEvent) {
+    event.preventDefault();
+    if (!supabase) return;
+    if (!TURNSTILE_SITE_KEY) { setNotice("Signup verification is not configured yet. Please try again later."); return; }
+    const normalizedEmail = normalizeEmail(email);
+    const slug = signupWorkspaceSlug.trim().toLowerCase();
+    if (!isValidEmail(normalizedEmail)) { setNotice("Enter a valid work email address."); return; }
+    if (signupFullName.trim().length < 2 || signupFullName.trim().length > 120) { setNotice("Enter your full name."); return; }
+    if (!/^\\+[1-9][0-9]{7,14}$/.test(signupPhone.trim())) { setNotice("Enter your phone number in international format, for example +2547XXXXXXXX."); return; }
+    if (signupCompanyName.trim().length < 2 || signupWorkspaceName.trim().length < 2 || !/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/.test(slug)) {
+      setNotice("Enter your company and workspace details. The workspace URL must use 3–64 lowercase letters, numbers or hyphens."); return;
+    }
+    if (!signupTermsAccepted) { setNotice("Accept the Terms of Service and Privacy Policy to continue."); return; }
+    if (!captchaToken) { setNotice("Complete the bot-protection check before continuing."); return; }
+    setBusy(true); setNotice("");
+    try {
+      await signupRequest({
+        action: "send", captchaToken, email: normalizedEmail, fullName: signupFullName.trim(),
+        phone: signupPhone.trim(), companyName: signupCompanyName.trim(), businessType: signupBusinessType,
+        countryCode: signupCountryCode, website: signupWebsite.trim(), workspaceName: signupWorkspaceName.trim(),
+        workspaceSlug: slug, termsAccepted: true, privacyPolicyVersion: "2026-12-02",
+      });
+      setSignupStep(1);
+      setNotice("Verification code sent. It expires in five minutes.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not send the verification code.");
+    } finally {
+      setBusy(false);
+      resetAuthChallenge();
+    }
+  }
+  async function verifySignupOtp(event: FormEvent) {
+    event.preventDefault();
+    if (!supabase) return;
+    if (!/^\\d{6}$/.test(signupCode.trim())) { setNotice("Enter the six-digit code sent to your phone."); return; }
+    if (!captchaToken) { setNotice("Complete the bot-protection check before verifying your phone."); return; }
+    setBusy(true); setNotice("");
+    try {
+      await signupRequest({ action: "verify", captchaToken, email: normalizeEmail(email), phone: signupPhone.trim(), code: signupCode.trim() });
+      setSignupPhoneVerified(true);
+      setSignupStep(2);
+      setNotice("Phone number verified. Continue to create your account.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Phone verification could not be completed.");
+    } finally {
+      setBusy(false);
+      resetAuthChallenge();
+    }
+  }
+  async function createSignupAccount(event: FormEvent) {
+    event.preventDefault();
+    if (!supabase || !signupPhoneVerified) return;
+    const normalizedEmail = normalizeEmail(email);
+    const passwordIssue = validatePassword(password);
+    if (!isValidEmail(normalizedEmail)) { setNotice("Enter a valid work email address."); return; }
+    if (passwordIssue) { setNotice(passwordIssue); return; }
+    if (!captchaToken) { setNotice("Complete the bot-protection check before creating your account."); return; }
+    setBusy(true); setNotice("");
+    try {
+      const result = await supabase.auth.signUp({
+        email: normalizedEmail,
+        password,
+        options: {
+          captchaToken,
+          data: {
+            full_name: signupFullName.trim(),
+            phone: signupPhone.trim(),
+            company_name: signupCompanyName.trim(),
+            business_type: signupBusinessType,
+            country_code: signupCountryCode,
+            website: signupWebsite.trim() || null,
+            workspace_name: signupWorkspaceName.trim(),
+          },
+        },
+      });
+      if (result.error) {
+        setNotice("Account creation could not be completed. Check your details or try again shortly.");
+        return;
+      }
+      if (result.data.session) {
+        const completion = await supabase.functions.invoke("signup-verification", { body: { action: "complete" } });
+        if (completion.data?.ok) {
+          setNotice("Your account and workspace are ready.");
+          navigate("/dashboard");
+          return;
+        }
+      }
+      setSignupStep(3);
+      setNotice("Phone verified. Check your email to confirm your account before signing in.");
+    } catch (error) {
+      console.error("MobiWave WA signup request failed:", error);
+      setNotice("Account creation could not be completed. Try again shortly.");
+    } finally {
+      setBusy(false);
+      resetAuthChallenge();
+    }
+  }
   async function signIn(event: FormEvent) {
     event.preventDefault();
     if (!supabase) return;
@@ -1138,17 +1257,13 @@ export default function App() {
 
     setBusy(true); setNotice("");
     try {
-      const result = authMode === "signin"
-        ? await supabase.auth.signInWithPassword({ email: normalizedEmail, password, options: { captchaToken: captchaToken || undefined } })
-        : await supabase.auth.signUp({ email: normalizedEmail, password, options: { captchaToken: captchaToken || undefined } });
+      const result = await supabase.auth.signInWithPassword({ email: normalizedEmail, password, options: { captchaToken: captchaToken || undefined } });
       if (result.error) {
-        setNotice(authMode === "signin"
-          ? "Sign-in could not be completed. Check your details or try again shortly."
-          : "Account creation could not be completed. Check your details or try again shortly.");
-      } else if (authMode === "signup" && !result.data.session) {
-        setNotice("Check your email to confirm your account, then sign in.");
+        setNotice("Sign-in could not be completed. Check your details or try again shortly.");
       } else {
-        setNotice(authMode === "signup" ? "Account created." : "Signed in.");
+        const completion = await supabase.functions.invoke("signup-verification", { body: { action: "complete" } });
+        if (!completion.error && completion.data?.ok) setNotice("Your account and workspace are ready.");
+        else setNotice("Signed in.");
         navigate("/dashboard");
       }
     } catch (error) {
