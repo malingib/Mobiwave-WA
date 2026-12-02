@@ -615,25 +615,26 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (!supabase) { setAuthLoading(false); return; }
+    const authClient = supabase;
     let mounted = true;
     const restoreSession = async () => {
       try {
-        const { data, error } = await supabase.auth.getSession();
+        const { data, error } = await authClient.auth.getSession();
         if (error) throw error;
         let restored = data.session;
         if (restored?.access_token) {
           // Do not trust a locally persisted token until Auth validates it.
-          const validation = await supabase.auth.getUser(restored.access_token);
+          const validation = await authClient.auth.getUser(restored.access_token);
           if (validation.error || !validation.data.user) {
-            const refreshed = await supabase.auth.refreshSession();
+            const refreshed = await authClient.auth.refreshSession();
             if (refreshed.error || !refreshed.data.session) {
-              await supabase.auth.signOut({ scope: "local" });
+              await authClient.auth.signOut({ scope: "local" });
               restored = null;
             } else {
               restored = refreshed.data.session;
             }
           } else if (validation.data.user.id !== restored.user.id) {
-            await supabase.auth.signOut({ scope: "local" });
+            await authClient.auth.signOut({ scope: "local" });
             restored = null;
           }
         }
@@ -641,7 +642,7 @@ export default function App() {
       } catch (error) {
         console.error("MobiWave WA session restoration failed:", error);
         // Fail closed: never load tenant data with an unvalidated session.
-        await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+        await authClient.auth.signOut({ scope: "local" }).catch(() => undefined);
         if (mounted) {
           applyAuthState(null);
           setNotice("Your session could not be verified. Please sign in again.");
@@ -651,7 +652,7 @@ export default function App() {
       }
     };
     void restoreSession();
-    const { data: listener } = supabase.auth.onAuthStateChange((event, next) => {
+    const { data: listener } = authClient.auth.onAuthStateChange((event, next) => {
       applyAuthState(next);
       if (event === "SIGNED_OUT" && !next && window.location.pathname !== "/login") navigate("/login");
 
