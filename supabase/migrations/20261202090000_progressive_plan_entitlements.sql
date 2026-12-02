@@ -58,6 +58,25 @@ on conflict (slug) do update set name=excluded.name, description=excluded.descri
  feature_highlights=excluded.feature_highlights,feature_flags=excluded.feature_flags,
  max_team_members=excluded.max_team_members,monthly_message_limit=excluded.monthly_message_limit,updated_at=now();
 
+create or replace function public.platform_public_tiers()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', t.id, 'slug', t.slug, 'name', t.name, 'description', t.description,
+    'currency', t.currency, 'monthly_price_minor', t.monthly_price_minor,
+    'setup_fee_minor', t.setup_fee_minor, 'optional_setup_fee_minor', t.optional_setup_fee_minor,
+    'featured', t.featured, 'display_order', t.display_order,
+    'feature_highlights', to_jsonb(t.feature_highlights),
+    'max_team_members', t.max_team_members, 'monthly_message_limit', t.monthly_message_limit,
+    'feature_flags', t.feature_flags
+  ) order by t.display_order, t.name), '[]'::jsonb)
+  from public.platform_billing_tiers t where t.active and t.is_public;
+$;
+
 create or replace function public.platform_billing_save_tier_catalog(
  p_id uuid,p_name text,p_slug text,p_description text,p_currency text,p_monthly_price_minor bigint,
  p_setup_fee_minor bigint,p_active boolean,p_is_public boolean,p_display_order integer,p_featured boolean,
