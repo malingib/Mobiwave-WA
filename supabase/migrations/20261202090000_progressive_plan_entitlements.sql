@@ -120,4 +120,36 @@ $$;
 
 revoke all on function public.platform_billing_save_tier_catalog(uuid,text,text,text,text,bigint,bigint,boolean,boolean,integer,boolean,text[],jsonb,integer,integer,integer) from public,anon;
 grant execute on function public.platform_billing_save_tier_catalog(uuid,text,text,text,text,bigint,bigint,boolean,boolean,integer,boolean,text[],jsonb,integer,integer,integer) to authenticated;
+
+-- AI configuration is stored per workspace. Prevent an account on Basic or
+-- Professional from enabling it through direct table writes or a privileged UI.
+create or replace function public.enforce_tenant_ai_plan()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+begin
+  if new.ai_enabled and exists (
+    select 1
+    from public.platform_customer_subscriptions s
+    join public.platform_billing_tiers t on t.id = s.tier_id
+    where s.tenant_id = new.tenant_id
+      and s.status = 'active'
+      and coalesce((t.feature_flags ->> 'ai')::boolean, false) = false
+  ) then
+    raise exception 'AI assistant is available on Business and Enterprise plans. Upgrade to enable it.'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists enforce_tenant_ai_plan on public.tenant_settings;
+create trigger enforce_tenant_ai_plan
+before insert or update of ai_enabled on public.tenant_settings
+for each row execute function public.enforce_tenant_ai_plan();
+
+revoke all on function public.enforce_tenant_ai_plan() from public, anon, authenticated;
+
 commit;
