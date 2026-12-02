@@ -7,6 +7,10 @@ import {
   Download, FileImage, FileVideo, FileAudio, FileSpreadsheet, FileArchive, File as FileIcon, AlertCircle, Paperclip, PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import { normalizeEmail, isValidEmail, validatePassword } from "./lib/authValidation";
+import { TurnstileWidget } from "./components/TurnstileWidget";
+
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
 import { clearWorkspaceUiState, readWorkspaceUiState, withTimeout, writeWorkspaceUiState } from "./lib/runtime.js";
 import { clearUserMediaCache } from "./lib/mediaCache";
 import { ErrorPage } from "./ErrorPages";
@@ -388,6 +392,8 @@ export default function App() {
   const [authMode, setAuthMode] = useState<"signin" | "signup">(() => new URLSearchParams(window.location.search).get("mode") === "signup" ? "signup" : "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
   const [profileName, setProfileName] = useState("");
@@ -1120,34 +1126,62 @@ export default function App() {
   }, [selectedConversation, tenantId]);
   useEffect(() => { window.scrollTo(0, 0); }, [view]);
   async function signIn(event: FormEvent) {
-    event.preventDefault(); if (!supabase) return;
+    event.preventDefault();
+    if (!supabase) return;
+    const normalizedEmail = normalizeEmail(email);
+    if (!isValidEmail(normalizedEmail)) { setNotice("Enter a valid work email address."); return; }
+    if (authMode === "signup") {
+      const passwordIssue = validatePassword(password);
+      if (passwordIssue) { setNotice(passwordIssue); return; }
+    }
+    if (TURNSTILE_SITE_KEY && !captchaToken) { setNotice("Complete the bot-protection check before continuing."); return; }
+
     setBusy(true); setNotice("");
     try {
       const result = authMode === "signin"
-        ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
-        : await supabase.auth.signUp({ email: email.trim(), password });
-      if (result.error) setNotice(result.error.message);
-      else if (authMode === "signup" && !result.data.session) setNotice("Check your email to confirm your account, then sign in.");
-      else {
+        ? await supabase.auth.signInWithPassword({ email: normalizedEmail, password, options: { captchaToken: captchaToken || undefined } })
+        : await supabase.auth.signUp({ email: normalizedEmail, password, options: { captchaToken: captchaToken || undefined } });
+      if (result.error) {
+        setNotice(authMode === "signin"
+          ? "Sign-in could not be completed. Check your details or try again shortly."
+          : "Account creation could not be completed. Check your details or try again shortly.");
+      } else if (authMode === "signup" && !result.data.session) {
+        setNotice("Check your email to confirm your account, then sign in.");
+      } else {
         setNotice(authMode === "signup" ? "Account created." : "Signed in.");
         navigate("/dashboard");
       }
     } catch (error) {
-      console.error("MobiWave WA sign-in request failed:", error);
+      console.error("MobiWave WA authentication request failed:", error);
       setNotice("Could not reach the authentication service. Check your connection and try again.");
     } finally {
       setBusy(false);
+      setCaptchaToken("");
+      setCaptchaResetKey((value) => value + 1);
     }
   }
   async function sendPasswordReset(event: FormEvent) {
     event.preventDefault();
-    if (!supabase || !email.trim()) { setNotice("Enter your account email address first."); return; }
+    if (!supabase) return;
+    const normalizedEmail = normalizeEmail(email);
+    if (!isValidEmail(normalizedEmail)) { setNotice("Enter a valid account email address first."); return; }
+    if (TURNSTILE_SITE_KEY && !captchaToken) { setNotice("Complete the bot-protection check before requesting a reset."); return; }
+
     setBusy(true); setNotice("");
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: window.location.origin + "/login",
-    });
-    setBusy(false);
-    setNotice(error ? error.message : "If an account exists for that email, a password-reset link will be sent.");
+    try {
+      await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+        redirectTo: PUBLIC_APP_ORIGIN + "/login",
+        captchaToken: captchaToken || undefined,
+      });
+      setNotice("If an account exists for that email, a password-reset link will be sent.");
+    } catch (error) {
+      console.error("MobiWave WA password-reset request failed:", error);
+      setNotice("If an account exists for that email, a password-reset link will be sent.");
+    } finally {
+      setBusy(false);
+      setCaptchaToken("");
+      setCaptchaResetKey((value) => value + 1);
+    }
   }
   async function createWorkspace(event: FormEvent) {
     event.preventDefault(); if (!supabase) return;
@@ -1666,7 +1700,8 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
               <div className="auth-password-label"><label htmlFor="auth-password">Password</label>{authMode === "signin" && <button type="button" className="auth-text-link" onClick={() => { setForgotMode(true); setNotice(""); }}>Forgot password?</button>}</div>
               <div className="auth-input-wrap"><LockKeyhole size={17}/><input id="auth-password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} minLength={authMode === "signup" ? 8 : undefined} autoComplete={authMode === "signin" ? "current-password" : "new-password"} required placeholder={authMode === "signin" ? "Enter your password" : "At least 8 characters"} /><button type="button" className="auth-password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div>
             </>}
-            <button className="auth-submit" disabled={busy}>{busy ? "Please wait…" : forgotMode ? "Send reset link" : authMode === "signin" ? "Sign in securely" : "Create account"} <ArrowUpRight size={16}/></button>
+            {TURNSTILE_SITE_KEY && <TurnstileWidget key={captchaResetKey} siteKey={TURNSTILE_SITE_KEY} resetKey={captchaResetKey} onVerify={setCaptchaToken} onExpire={() => setCaptchaToken("")} onError={() => { setCaptchaToken(""); setNotice("Bot-protection verification could not load. Refresh the page and try again."); }} />}
+            <button className="auth-submit" disabled={busy || Boolean(TURNSTILE_SITE_KEY && !captchaToken)}>{busy ? "Please wait…" : forgotMode ? "Send reset link" : authMode === "signin" ? "Sign in securely" : "Create account"} <ArrowUpRight size={16}/></button>
             {notice && <div className="auth-feedback" role="status">{notice}</div>}
             {forgotMode ? <button type="button" className="auth-mode-switch" onClick={() => { setForgotMode(false); setNotice(""); }}> <ArrowLeft size={14}/> Back to sign in</button> : <div className="auth-mode-prompt"><span>{authMode === "signin" ? "New to MobiWave WA?" : "Already have an account?"}</span><button type="button" className="auth-text-link" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setNotice(""); setForgotMode(false); }}>{authMode === "signin" ? "Create an account" : "Sign in instead"}</button></div>}
             <div className="auth-assurance"><ShieldCheck size={15}/><span>Your business account is protected by authenticated access and separate account data.</span></div>
