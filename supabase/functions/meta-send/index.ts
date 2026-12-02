@@ -1,4 +1,4 @@
-import { checkTenantFeature, requireUser, requireTenantRole, internalTokenMatches, serviceRoleClient } from "../_shared/auth.ts";
+import { checkTenantFeature, checkSendAccess, requireUser, requireTenantRole, internalTokenMatches, serviceRoleClient } from "../_shared/auth.ts";
 import { decryptToken } from "../_shared/meta.ts";
 import { verifyMediaUploadToken } from "../_shared/media-upload-token.ts";
 import { emitWebhook } from "../_shared/customer-webhooks.ts";
@@ -28,6 +28,8 @@ Deno.serve(async (request) => {
     const feature = await checkTenantFeature(admin, tenantId, "inbox");
     if (feature.error) return json({ error: feature.error }, 503);
     if (!feature.allowed) return json({ error: "Inbox messaging is not included in this workspace plan." }, 403);
+    const sendAccess = await checkSendAccess(admin, tenantId);
+    if (!sendAccess.allowed) return json({ error: sendAccess.error }, sendAccess.httpStatus);
     const { data: integration, error: integrationError } = await admin.from("meta_integrations").select("*").eq("tenant_id", tenantId).eq("enabled", true).maybeSingle();
     if (integrationError || !integration?.encrypted_access_token || !integration.phone_number_id) return json({ error: "Official Meta Cloud API is not configured and enabled for this workspace." }, 409);
     const { data: contact } = await admin.from("contacts").select("id,consent_status").eq("tenant_id", tenantId).eq("phone_e164", to).maybeSingle();
