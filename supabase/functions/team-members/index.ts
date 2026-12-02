@@ -87,8 +87,12 @@ Deno.serve(async (request) => {
       return json({ ok: true, invited, member: { user_id: targetUser.id, email, role } }, invited ? 202 : 200);
     }
     if (action !== "list") return json({ error: "Unsupported team action." }, 400);
-    const { data: members, error } = await auth.admin.from("tenant_members").select("user_id,role").eq("tenant_id", tenantId).order("created_at").limit(200);
+    const [{ data: members, error }, { count: memberCount, error: countError }] = await Promise.all([
+      auth.admin.from("tenant_members").select("user_id,role").eq("tenant_id", tenantId).order("created_at").limit(200),
+      auth.admin.from("tenant_members").select("user_id", { count: "exact", head: true }).eq("tenant_id", tenantId),
+    ]);
     if (error) throw error;
+    if (countError) throw countError;
     const usersById = new Map<string, NonNullable<Awaited<ReturnType<typeof auth.admin.auth.admin.getUserById>>["data"]>["user"]>();
     // Look up only this workspace's capped member set. Scanning Auth's global
     // user directory page by page makes a small team view slower as unrelated
@@ -109,7 +113,7 @@ Deno.serve(async (request) => {
       const name = String((user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? email) || "Team member");
       return { user_id: member.user_id, role: member.role, name, email };
     });
-    return json({ members: rows });
+    return json({ members: rows, member_count: memberCount ?? rows.length });
   } catch (error) {
     const message = errorMessage(error);
     return json({ error: message }, /sign in|session is invalid/i.test(message) ? 401 : /permission/i.test(message) ? 403 : 400);
