@@ -111,8 +111,19 @@ Deno.serve(async (request) => {
   try {
     const body = await readRequestJson(request, 16 * 1024);
     const action = typeof body.action === "string" ? body.action : "";
-    if (!["send", "verify", "complete"].includes(action)) return jsonError("Unsupported signup operation.", 400);
+    if (!["send", "verify", "complete", "check_slug"].includes(action)) return jsonError("Unsupported signup operation.", 400);
     if (action !== "complete" && !await verifyTurnstile(body.captchaToken, request)) return jsonError("Verification could not be completed. Refresh the challenge and try again.", 400);
+
+    if (action === "check_slug") {
+      const slug = typeof body.workspaceSlug === "string" ? body.workspaceSlug.trim().toLowerCase() : "";
+      if (!/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/.test(slug)) return json({ ok: true, available: false, reason: "invalid" });
+      const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data, error } = await admin.from("tenants").select("id").eq("slug", slug).maybeSingle();
+      if (error) return jsonError("Workspace URL availability could not be checked. Try again.", 503);
+      return json({ ok: true, available: !data });
+    }
 
     const pepper = env("SIGNUP_OTP_PEPPER");
     if (!pepper || pepper.length < 32) return jsonError("Signup verification is temporarily unavailable.", 503);
