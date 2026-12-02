@@ -155,7 +155,7 @@ export default function PricingPage() {
                   </div>
                   <div className="mt-6 flex items-baseline gap-1.5">
                     <strong className="font-display text-[34px] font-extrabold leading-none tracking-tight">{formatMoney(plan.monthly_price_minor, plan.currency)}</strong>
-                    <span className={"text-[13px] " + (plan.featured ? "text-brand-200" : "text-ink-400")}>/ month*</span>
+                    <span className={"text-[13px] " + (plan.featured ? "text-brand-200" : "text-ink-400")}>/ month + VAT</span>
                   </div>
                   <p className={"mt-2 text-[12.5px] " + (plan.featured ? "text-brand-100/85" : "text-ink-500")}>
                     {plan.setup_fee_minor > 0
