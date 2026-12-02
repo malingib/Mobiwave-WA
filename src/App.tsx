@@ -1855,6 +1855,10 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
               <label htmlFor="auth-email">Work email</label>
               <div className="auth-input-wrap"><Mail size={17}/><input id="auth-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required placeholder="you@company.co.ke" /></div>
             </>}
+            {!forgotMode && authMode === "signin" && <>
+              <div className="auth-password-label"><label htmlFor="auth-password">Password</label><button type="button" className="auth-text-link" onClick={() => { setForgotMode(true); resetAuthChallenge(); setNotice(""); }}>Forgot password?</button></div>
+              <div className="auth-input-wrap"><LockKeyhole size={17}/><input id="auth-password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required placeholder="Enter your password" /><button type="button" className="auth-password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div>
+            </>}
             {!forgotMode && authMode === "signup" && signupStep === 0 && <>
               <label htmlFor="signup-full-name">Full name</label>
               <div className="auth-input-wrap"><input id="signup-full-name" value={signupFullName} onChange={(e) => setSignupFullName(e.target.value)} autoComplete="name" maxLength={120} required placeholder="Your full name" /></div>
