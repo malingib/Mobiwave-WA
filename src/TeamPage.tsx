@@ -27,6 +27,7 @@ type TeamPageProps = { tenantId: string; role: string };
 const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
   const [loading, setLoading] = useState(true);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+  const [memberCount, setMemberCount] = useState(0);
   const [memberLimit, setMemberLimit] = useState<number | null>(null);
   const [invitations, setInvitations] = useState<TeamInvitation[]>([]);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -63,6 +64,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
         users: { id: member.user_id, email: member.email, name: member.name, created_at: '' },
       }));
       setTeamMembers(members);
+      setMemberCount(Number(data?.member_count ?? members.length));
       const { data: plan, error: planError } = await supabase.rpc('platform_tenant_plan', { p_tenant_id: tenantId });
       if (!planError) setMemberLimit(Number(plan?.tier?.max_team_members ?? 0));
       else setMemberLimit(null);
@@ -131,7 +133,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
   }
 
   const adminCount = teamMembers.filter((member) => member.role === 'admin').length;
-  const atMemberLimit = memberLimit !== null && memberLimit > 0 && teamMembers.length >= memberLimit;
+  const atMemberLimit = memberLimit !== null && memberLimit > 0 && memberCount >= memberLimit;
 
   const rolePill = (role: string) => (
     <span className={role === 'admin' ? 'status-pill success' : 'status-pill neutral'}>
@@ -143,7 +145,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
     <MarketingChrome>
       <div className="content">
         <div className="mb-4 text-sm text-gray-600" aria-live="polite">
-          {memberLimit === null ? "User-seat allowance will be shown when plan details are available." : memberLimit > 0 ? `User seats: ${teamMembers.length} of ${memberLimit} used.` : `User seats: ${teamMembers.length} used · no fixed limit.`}
+          {memberLimit === null ? "User-seat allowance will be shown when plan details are available." : memberLimit > 0 ? `User seats: ${memberCount} of ${memberLimit} used.` : `User seats: ${memberCount} used · no fixed limit.`}
           {atMemberLimit ? " Upgrade your plan to add another user." : ""}
         </div>
         <div className="page-heading">
