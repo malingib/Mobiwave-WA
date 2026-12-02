@@ -160,4 +160,38 @@ for each row execute function public.enforce_tenant_ai_plan();
 
 revoke all on function public.enforce_tenant_ai_plan() from public, anon, authenticated;
 
+
+-- Backward-compatible overload for the owner billing editor: the legacy RPC
+-- remains available to older clients, while the new editor can persist the
+-- optional assisted-setup quote independently from a mandatory setup fee.
+create or replace function public.platform_billing_save_tier_catalog(
+ p_id uuid,p_name text,p_slug text,p_description text,p_currency text,p_monthly_price_minor bigint,
+ p_setup_fee_minor bigint,p_optional_setup_fee_minor bigint,p_active boolean,p_is_public boolean,
+ p_display_order integer,p_featured boolean,p_feature_highlights text[],p_feature_flags jsonb,
+ p_max_team_members integer,p_monthly_message_limit integer,p_monthly_ai_request_limit integer)
+returns uuid
+language plpgsql
+security definer
+set search_path=public,pg_temp
+as $
+declare saved_id uuid;
+begin
+ if p_optional_setup_fee_minor < 0 then
+  raise exception 'Optional setup fee cannot be negative' using errcode='22023';
+ end if;
+ saved_id := public.platform_billing_save_tier_catalog(
+  p_id,p_name,p_slug,p_description,p_currency,p_monthly_price_minor,p_setup_fee_minor,
+  p_active,p_is_public,p_display_order,p_featured,p_feature_highlights,p_feature_flags,
+  p_max_team_members,p_monthly_message_limit,p_monthly_ai_request_limit
+ );
+ update public.platform_billing_tiers
+ set optional_setup_fee_minor=p_optional_setup_fee_minor,updated_at=now()
+ where id=saved_id;
+ return saved_id;
+end;
+$;
+
+revoke all on function public.platform_billing_save_tier_catalog(uuid,text,text,text,text,bigint,bigint,bigint,boolean,boolean,integer,boolean,text[],jsonb,integer,integer,integer) from public,anon;
+grant execute on function public.platform_billing_save_tier_catalog(uuid,text,text,text,text,bigint,bigint,bigint,boolean,boolean,integer,boolean,text[],jsonb,integer,integer,integer) to authenticated;
+
 commit;
