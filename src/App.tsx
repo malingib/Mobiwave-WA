@@ -1147,7 +1147,7 @@ export default function App() {
     event.preventDefault();
     if (!isValidEmail(normalizeEmail(email))) { setNotice("Enter a valid work email address."); return; }
     if (signupFullName.trim().length < 2 || signupFullName.trim().length > 120) { setNotice("Enter your full name."); return; }
-    if (!/^\\+[1-9][0-9]{7,14}$/.test(signupPhone.trim())) { setNotice("Enter your phone number in international format, for example +2547XXXXXXXX."); return; }
+    if (!/^\+[1-9][0-9]{7,14}$/.test(signupPhone.trim())) { setNotice("Enter your phone number in international format, for example +2547XXXXXXXX."); return; }
     setSignupStep(1);
     setNotice("");
   }
@@ -1169,7 +1169,7 @@ export default function App() {
     const slug = signupWorkspaceSlug.trim().toLowerCase();
     if (!isValidEmail(normalizedEmail)) { setNotice("Enter a valid work email address."); return; }
     if (signupFullName.trim().length < 2 || signupFullName.trim().length > 120) { setNotice("Enter your full name."); return; }
-    if (!/^\\+[1-9][0-9]{7,14}$/.test(signupPhone.trim())) { setNotice("Enter your phone number in international format, for example +2547XXXXXXXX."); return; }
+    if (!/^\+[1-9][0-9]{7,14}$/.test(signupPhone.trim())) { setNotice("Enter your phone number in international format, for example +2547XXXXXXXX."); return; }
     if (signupCompanyName.trim().length < 2 || signupWorkspaceName.trim().length < 2 || !/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/.test(slug)) {
       setNotice("Enter your company and workspace details. The workspace URL must use 3–64 lowercase letters, numbers or hyphens."); return;
     }
@@ -1195,7 +1195,7 @@ export default function App() {
   async function verifySignupOtp(event: FormEvent) {
     event.preventDefault();
     if (!supabase) return;
-    if (!/^\\d{6}$/.test(signupCode.trim())) { setNotice("Enter the six-digit code sent to your phone."); return; }
+    if (!/^\d{6}$/.test(signupCode.trim())) { setNotice("Enter the six-digit code sent to your phone."); return; }
     if (!captchaToken) { setNotice("Complete the bot-protection check before verifying your phone."); return; }
     setBusy(true); setNotice("");
     try {
