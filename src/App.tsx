@@ -614,6 +614,13 @@ export default function App() {
     const { data: listener } = supabase.auth.onAuthStateChange((event, next) => {
       applyAuthState(next);
       if (event === "SIGNED_OUT" && !next && window.location.pathname !== "/login") navigate("/login");
+      if (event === "SIGNED_IN" && next?.user?.user_metadata?.signup_pending === true) {
+        void supabase.functions.invoke("signup-verification", { body: { action: "complete" } })
+          .then(({ data, error }) => {
+            if (!error && data?.ok) window.location.replace("/dashboard");
+          })
+          .catch((error) => console.error("Pending signup completion failed:", error));
+      }
     });
     const onPopState = () => setRouteVersion((value) => value + 1);
     window.addEventListener("popstate", onPopState);
@@ -1222,6 +1229,7 @@ export default function App() {
         options: {
           captchaToken,
           data: {
+            signup_pending: true,
             full_name: signupFullName.trim(),
             phone: signupPhone.trim(),
             company_name: signupCompanyName.trim(),
@@ -1817,8 +1825,8 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
         <section className="auth-form-side">
           <form className="auth-form-card" onSubmit={forgotMode ? sendPasswordReset : authMode === "signup" ? signupStep === 0 ? continueSignupPersonal : signupStep === 1 ? sendSignupOtp : signupStep === 2 ? verifySignupOtp : createSignupAccount : signIn}>
             <div className="auth-mobile-brand"><Brand /></div>
-            <h2>{forgotMode ? "Reset your password" : authMode === "signin" ? "Welcome back" : signupStep === 3 ? "Confirm your email" : signupStep === 1 ? "Verify your phone" : signupStep === 2 ? "Phone verified" : "Create your account"}</h2>
-            <p className="auth-form-description">{forgotMode ? "Enter the email address linked to your account and we’ll send a password-reset link if it exists." : authMode === "signin" ? "Pick up where your team left off." : signupStep === 3 ? "Your phone is verified. Use the confirmation link sent to your work email, then sign in to finish workspace setup." : signupStep === 1 ? "Enter the six-digit code sent to your mobile number. It expires in five minutes." : signupStep === 2 ? "Your phone number is verified. Create your account to continue." : "A few details to set up your organisation securely."}
+            <h2>{forgotMode ? "Reset your password" : authMode === "signin" ? "Welcome back" : signupStep === 4 ? "Confirm your email" : signupStep === 2 ? "Verify your phone" : signupStep === 3 ? "Phone verified" : signupStep === 1 ? "Company details" : "Create your account"}</h2>
+            <p className="auth-form-description">{forgotMode ? "Enter the email address linked to your account and we’ll send a password-reset link if it exists." : authMode === "signin" ? "Pick up where your team left off." : signupStep === 4 ? "Your phone is verified. Use the confirmation link sent to your work email, then sign in to finish workspace setup." : signupStep === 2 ? "Enter the six-digit code sent to your mobile number. It expires in five minutes." : signupStep === 3 ? "Your phone number is verified. Create your account to continue." : signupStep === 1 ? "Add your organisation and workspace details." : "Start with your personal details and work email."}
             </p>
             {(authMode === "signin" || forgotMode || (authMode === "signup" && signupStep === 0)) && <>
               <label htmlFor="auth-email">Work email</label>
