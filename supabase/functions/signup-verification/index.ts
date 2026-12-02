@@ -1,6 +1,31 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
-import { corsHeaders, json, readRequestJson } from "../_shared/cors.ts";
-import { requireUser } from "../_shared/auth.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+}
+async function readRequestJson(request: Request, maxBytes: number): Promise<any> {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > maxBytes) throw new Error("Request body exceeds the allowed size.");
+  if (!raw.trim()) throw new Error("Request body is required.");
+  return JSON.parse(raw);
+}
+async function requireUser(request: Request): Promise<{ userId: string; admin: ReturnType<typeof createClient> }> {
+  const authorization = request.headers.get("Authorization");
+  const url = env("SUPABASE_URL");
+  const anonKey = env("SUPABASE_ANON_KEY");
+  const serviceKey = env("SUPABASE_SERVICE_ROLE_KEY");
+  if (!authorization?.startsWith("Bearer ") || !url || !anonKey || !serviceKey) throw new Error("Sign in is required.");
+  const client = createClient(url, anonKey, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
+  const { data, error } = await client.auth.getUser(authorization.slice(7));
+  if (error || !data.user) throw new Error("Session is invalid or expired.");
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  return { userId: data.user.id, admin };
+}
 
 const SMS_ENDPOINT = "https://sms.mobiwave.co.ke/api/v3/sms/send";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
