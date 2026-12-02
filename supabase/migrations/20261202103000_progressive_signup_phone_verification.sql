@@ -246,9 +246,9 @@ begin
 end;
 $$;
 
-revoke all on function public.start_signup_challenge(text,text,text,text,text,text,text,text,text,timestamptz,text,text,text,text,text,text) from public, anon, authenticated;
+revoke all on function public.start_signup_challenge(text,text,text,text,text,text,text,text,text,timestamptz,text,text,text,text,text) from public, anon, authenticated;
 revoke all on function public.verify_signup_phone_otp(text,text) from public, anon, authenticated;
 revoke all on function public.complete_pending_signup(uuid) from public, anon, authenticated;
-grant execute on function public.start_signup_challenge(text,text,text,text,text,text,text,text,text,timestamptz,text,text,text,text,text,text) to service_role;
+grant execute on function public.start_signup_challenge(text,text,text,text,text,text,text,text,text,timestamptz,text,text,text,text,text) to service_role;
 grant execute on function public.verify_signup_phone_otp(text,text) to service_role;
 grant execute on function public.complete_pending_signup(uuid) to service_role;
