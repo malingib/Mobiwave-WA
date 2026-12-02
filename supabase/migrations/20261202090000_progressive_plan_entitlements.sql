@@ -11,34 +11,22 @@ alter table public.platform_billing_tiers
   alter column feature_flags set default
   '{"inbox":true,"contacts":true,"templates":true,"campaigns":true,"api":true,"webhooks":false,"ai":false,"automations":false}'::jsonb;
 
-update public.platform_billing_tiers set slug = 'legacy-' || slug
-where slug in ('starter', 'basic', 'pro');
-
-update public.platform_billing_tiers
-set name = case slug when 'legacy-starter' then 'Basic' when 'legacy-basic' then 'Professional'
-  when 'legacy-pro' then 'Business' else name end,
-  slug = case slug when 'legacy-starter' then 'basic' when 'legacy-basic' then 'professional'
-  when 'legacy-pro' then 'business' else slug end,
-  description = case slug when 'legacy-starter' then 'Essential WhatsApp operations for one user.'
-    when 'legacy-basic' then 'WhatsApp operations for a small team.'
-    when 'legacy-pro' then 'Advanced customer operations with AI and automation.' else description end,
-  monthly_price_minor = case slug when 'legacy-starter' then 300000 when 'legacy-basic' then 500000
-    when 'legacy-pro' then 800000 else monthly_price_minor end,
-  setup_fee_minor = case when slug in ('legacy-starter','legacy-basic','legacy-pro') then 0
-    when slug = 'enterprise' then 3000000 else setup_fee_minor end,
-  optional_setup_fee_minor = case when slug in ('legacy-starter','legacy-basic','legacy-pro') then 500000
-    when slug = 'enterprise' then 0 else optional_setup_fee_minor end,
-  max_team_members = case slug when 'legacy-starter' then 1 when 'legacy-basic' then 2
-    when 'legacy-pro' then 5 when 'enterprise' then 0 else max_team_members end,
-  monthly_message_limit = case slug when 'legacy-starter' then 5000 when 'legacy-basic' then 20000
-    when 'legacy-pro' then 100000 when 'enterprise' then 0 else monthly_message_limit end,
-  feature_flags = jsonb_build_object('inbox',true,'contacts',true,'templates',true,'campaigns',true,
-    'api',true,'webhooks',slug <> 'legacy-starter','ai',slug in ('legacy-pro','enterprise'),
-    'automations',slug in ('legacy-pro','enterprise')),
-  display_order = case slug when 'legacy-starter' then 10 when 'legacy-basic' then 20
-    when 'legacy-pro' then 30 when 'enterprise' then 40 else display_order end,
-  featured = slug = 'legacy-pro', is_public = true, active = true
-where slug in ('legacy-starter','legacy-basic','legacy-pro','enterprise');
+-- Migrate the legacy Starter/Basic/Pro catalogue only when it is present.
+-- Do not rename a canonical Basic row when Professional/Business already exist.
+do $
+begin
+  if exists (select 1 from public.platform_billing_tiers where slug = 'starter')
+     and not exists (select 1 from public.platform_billing_tiers where slug = 'professional') then
+    update public.platform_billing_tiers set slug = 'legacy-basic' where slug = 'basic';
+    update public.platform_billing_tiers set slug = 'basic', name = 'Basic' where slug = 'starter';
+    update public.platform_billing_tiers set slug = 'professional', name = 'Professional' where slug = 'legacy-basic';
+  end if;
+  if exists (select 1 from public.platform_billing_tiers where slug = 'pro')
+     and not exists (select 1 from public.platform_billing_tiers where slug = 'business') then
+    update public.platform_billing_tiers set slug = 'business', name = 'Business' where slug = 'pro';
+  end if;
+end;
+$;
 
 insert into public.platform_billing_tiers
 (name,slug,description,currency,monthly_price_minor,setup_fee_minor,optional_setup_fee_minor,active,is_public,display_order,featured,
