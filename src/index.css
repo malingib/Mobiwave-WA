@@ -5492,3 +5492,46 @@
     .marketing-theme a.btn { max-width: 100%; white-space: normal; }
   }
 }
+
+
+/* Compact progressive signup fields */
+.auth-input-wrap select {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+}
+.auth-input-wrap select option {
+  color: #17212b;
+  background: #fff;
+}
+.auth-terms-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0.15rem 0 1rem;
+  font-size: 0.75rem !important;
+  line-height: 1.5;
+  color: var(--color-text-muted) !important;
+}
+.auth-terms-row input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.1rem;
+  accent-color: var(--color-brand-600);
+}
+.auth-terms-row a {
+  color: var(--color-brand-600);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.auth-turnstile {
+  min-height: 65px;
+  margin: 0.25rem 0 0.85rem;
+}

@@ -74,9 +74,9 @@ Deno.serve(async (request) => {
         // stays available for a person to fix and send manually.
         await admin.from("campaigns").update({ scheduled_at: null, updated_at: new Date().toISOString() })
           .eq("id", campaign.id).eq("tenant_id", campaign.tenant_id).eq("status", "draft");
-      } else if (response.status === 403) {
-        // A plan that no longer allows campaigns should pause the queue instead
-        // of failing the same batch every minute.
+      } else if (response.status === 402 || response.status === 403) {
+        // Billing or feature access that no longer allows campaigns should pause
+        // the queue instead of failing the same batch every minute.
         await admin.from("campaigns").update({ status: "paused", updated_at: new Date().toISOString() })
           .eq("id", campaign.id).eq("tenant_id", campaign.tenant_id).eq("status", "running");
       }

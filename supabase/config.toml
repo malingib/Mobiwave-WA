@@ -38,3 +38,6 @@ verify_jwt = false
 
 [functions.platform-billing-dunning]
 verify_jwt = false
+
+[functions.signup-verification]
+verify_jwt = false

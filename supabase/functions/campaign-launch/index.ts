@@ -1,4 +1,4 @@
-import { checkTenantFeature, requireUser, requireTenantRole, internalTokenMatches, serviceRoleClient } from "../_shared/auth.ts";
+import { checkTenantFeature, checkSendAccess, requireUser, requireTenantRole, internalTokenMatches, serviceRoleClient } from "../_shared/auth.ts";
 import { corsHeaders, json, errorMessage, readRequestJson } from "../_shared/cors.ts";
 import { emitWebhook } from "../_shared/customer-webhooks.ts";
 import { mostAdvancedMetaStatus } from "../_shared/meta-status.ts";
@@ -20,6 +20,8 @@ Deno.serve(async (request) => {
     if (!feature.allowed) {
       return json({ error: "Campaign sending is not included in this workspace plan." }, 403);
     }
+    const sendAccess = await checkSendAccess(admin, tenantId);
+    if (!sendAccess.allowed) return json({ error: sendAccess.error }, sendAccess.httpStatus);
     const { data: campaign } = await admin.from("campaigns").select("id,name,status,template_id,template_parameters").eq("tenant_id", tenantId).eq("id", campaignId).maybeSingle();
     if (!campaign) return json({ error: "Campaign not found." }, 404);
     if (!["draft","paused","running"].includes(campaign.status)) return json({ error: "Campaign cannot be launched from its current state." }, 409);

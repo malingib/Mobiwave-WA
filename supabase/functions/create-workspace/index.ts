@@ -16,6 +16,23 @@ Deno.serve(async (request) => {
     const slug = String(body.slug ?? "").trim().toLowerCase();
     if (name.length < 2 || name.length > 160 || !/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/.test(slug)) return json({ error: "Workspace name must be 2–160 characters; slug must be 3–64 lowercase letters, numbers or hyphens." }, 400);
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    const userEmail = userData.user.email?.trim().toLowerCase();
+    const [{ data: signupPolicy, error: policyError }, { data: pendingSignup, error: pendingError }] = await Promise.all([
+      admin.from("signup_security_policy").select("enforced_at").eq("id", true).single(),
+      userEmail
+        ? admin.from("pending_signups").select("id,completed_tenant_id,expires_at").eq("email", userEmail).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+    if (policyError || pendingError || !signupPolicy?.enforced_at) {
+      return json({ error: "Signup verification status could not be checked." }, 503);
+    }
+    const userCreatedAt = Date.parse(userData.user.created_at ?? "");
+    const enforcementAt = Date.parse(signupPolicy.enforced_at);
+    const accountCreatedAfterCutover = Number.isFinite(userCreatedAt) && Number.isFinite(enforcementAt) && userCreatedAt >= enforcementAt;
+    const pendingIsActive = Boolean(pendingSignup && !pendingSignup.completed_tenant_id && Date.parse(pendingSignup.expires_at) > Date.now());
+    if (pendingIsActive || (accountCreatedAfterCutover && !pendingSignup?.completed_tenant_id)) {
+      return json({ error: "Complete the required email and phone verification before workspace provisioning." }, 403);
+    }
     const { data: tenant, error: tenantError } = await admin.from("tenants").insert({ name, slug }).select("id,name,slug").single();
     if (tenantError) return json({ error: tenantError.code === "23505" ? "That workspace URL is already in use." : "Could not create workspace." }, 400);
     const rollbackWorkspace = async (reason: string) => {
