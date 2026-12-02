@@ -200,7 +200,7 @@ begin
  where id=saved_id;
  return saved_id;
 end;
-$;
+$tier_catalog$;
 
 revoke all on function public.platform_billing_save_tier_catalog(uuid,text,text,text,text,bigint,bigint,bigint,boolean,boolean,integer,boolean,text[],jsonb,integer,integer,integer) from public,anon;
 grant execute on function public.platform_billing_save_tier_catalog(uuid,text,text,text,text,bigint,bigint,bigint,boolean,boolean,integer,boolean,text[],jsonb,integer,integer,integer) to authenticated;
