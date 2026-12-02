@@ -16,6 +16,14 @@ Deno.serve(async (request) => {
     const slug = String(body.slug ?? "").trim().toLowerCase();
     if (name.length < 2 || name.length > 160 || !/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/.test(slug)) return json({ error: "Workspace name must be 2–160 characters; slug must be 3–64 lowercase letters, numbers or hyphens." }, 400);
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    const userEmail = userData.user.email?.trim().toLowerCase();
+    if (userEmail) {
+      const { data: pendingSignup, error: pendingError } = await admin.from("pending_signups")
+        .select("id").eq("email", userEmail).is("completed_tenant_id", null)
+        .gt("expires_at", new Date().toISOString()).maybeSingle();
+      if (pendingError) return json({ error: "Signup verification status could not be checked." }, 503);
+      if (pendingSignup) return json({ error: "Complete the required email and phone verification before workspace provisioning." }, 403);
+    }
     const { data: tenant, error: tenantError } = await admin.from("tenants").insert({ name, slug }).select("id,name,slug").single();
     if (tenantError) return json({ error: tenantError.code === "23505" ? "That workspace URL is already in use." : "Could not create workspace." }, 400);
     const rollbackWorkspace = async (reason: string) => {
