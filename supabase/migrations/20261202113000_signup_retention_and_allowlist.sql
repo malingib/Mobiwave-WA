@@ -28,17 +28,17 @@ begin
   if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
     or length(v_email) > 254
     or p_full_name is null or length(trim(p_full_name)) not between 2 and 120
-    or p_phone_e164 !~ '^\+[1-9][0-9]{7,14}$'
+    or p_phone_e164 is null or p_phone_e164 !~ '^\+[1-9][0-9]{7,14}$'
     or p_company_name is null or length(trim(p_company_name)) not between 2 and 160
-    or p_business_type not in ('business', 'nonprofit', 'government', 'education', 'other')
-    or p_country_code !~ '^[A-Z]{2}$'
+    or p_business_type is null or p_business_type not in ('business', 'nonprofit', 'government', 'education', 'other')
+    or p_country_code is null or p_country_code !~ '^[A-Z]{2}$'
     or p_website is not null and length(p_website) > 2048
     or p_workspace_name is null or length(trim(p_workspace_name)) not between 2 and 80
-    or p_workspace_slug !~ '^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$'
-    or p_otp_hash !~ '^[a-f0-9]{64}$'
-    or p_email_hash !~ '^[a-f0-9]{64}$'
-    or p_phone_hash !~ '^[a-f0-9]{64}$'
-    or p_ip_hash !~ '^[a-f0-9]{64}$'
+    or p_workspace_slug is null or p_workspace_slug !~ '^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$'
+    or p_otp_hash is null or p_otp_hash !~ '^[a-f0-9]{64}$'
+    or p_email_hash is null or p_email_hash !~ '^[a-f0-9]{64}$'
+    or p_phone_hash is null or p_phone_hash !~ '^[a-f0-9]{64}$'
+    or p_ip_hash is null or p_ip_hash !~ '^[a-f0-9]{64}$'
     or p_terms_accepted_at is null
     or p_privacy_policy_version is null or length(p_privacy_policy_version) > 40 then
     return 'invalid';
