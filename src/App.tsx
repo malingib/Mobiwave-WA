@@ -406,6 +406,8 @@ export default function App() {
   const [signupWorkspaceSlug, setSignupWorkspaceSlug] = useState("");
   const [signupTermsAccepted, setSignupTermsAccepted] = useState(false);
   const [signupPhoneVerified, setSignupPhoneVerified] = useState(false);
+  const [forcePasswordSetup, setForcePasswordSetup] = useState(false);
+  const [confirmSignupPassword, setConfirmSignupPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
   const [profileName, setProfileName] = useState("");
@@ -614,13 +616,7 @@ export default function App() {
     const { data: listener } = supabase.auth.onAuthStateChange((event, next) => {
       applyAuthState(next);
       if (event === "SIGNED_OUT" && !next && window.location.pathname !== "/login") navigate("/login");
-      if (event === "SIGNED_IN" && next?.user?.user_metadata?.signup_pending === true) {
-        void supabase.functions.invoke("signup-verification", { body: { action: "complete" } })
-          .then(({ data, error }) => {
-            if (!error && data?.ok) window.location.replace("/dashboard");
-          })
-          .catch((error) => console.error("Pending signup completion failed:", error));
-      }
+
     });
     const onPopState = () => setRouteVersion((value) => value + 1);
     window.addEventListener("popstate", onPopState);
@@ -636,6 +632,9 @@ export default function App() {
       window.removeEventListener("unhandledrejection", onRejection);
     };
   }, [applyAuthState, navigate]);
+  useEffect(() => {
+    setForcePasswordSetup(Boolean(user?.user_metadata?.signup_pending));
+  }, [user?.id, user?.user_metadata?.signup_pending]);
   // Legacy dashboard paths redirect to the overview.
   useEffect(() => {
     if (pathname === "/workspace" || pathname === "/settings") navigate("/dashboard");
@@ -1149,8 +1148,6 @@ export default function App() {
     if (!isValidEmail(normalizeEmail(email))) { setNotice("Enter a valid work email address."); return; }
     if (signupFullName.trim().length < 2 || signupFullName.trim().length > 120) { setNotice("Enter your full name."); return; }
     if (!/^\\+[1-9][0-9]{7,14}$/.test(signupPhone.trim())) { setNotice("Enter your phone number in international format, for example +2547XXXXXXXX."); return; }
-    const passwordIssue = validatePassword(password);
-    if (passwordIssue) { setNotice(passwordIssue); return; }
     setSignupStep(1);
     setNotice("");
   }
@@ -1217,15 +1214,16 @@ export default function App() {
     event.preventDefault();
     if (!supabase || !signupPhoneVerified) return;
     const normalizedEmail = normalizeEmail(email);
-    const passwordIssue = validatePassword(password);
     if (!isValidEmail(normalizedEmail)) { setNotice("Enter a valid work email address."); return; }
-    if (passwordIssue) { setNotice(passwordIssue); return; }
     if (!captchaToken) { setNotice("Complete the bot-protection check before creating your account."); return; }
     setBusy(true); setNotice("");
     try {
+      const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+      const bootstrapBytes = crypto.getRandomValues(new Uint8Array(64));
+      const bootstrapPassword = Array.from(bootstrapBytes, (byte) => alphabet[byte % alphabet.length]).join("");
       const result = await supabase.auth.signUp({
         email: normalizedEmail,
-        password,
+        password: bootstrapPassword,
         options: {
           captchaToken,
           data: {
@@ -1245,12 +1243,9 @@ export default function App() {
         return;
       }
       if (result.data.session) {
-        const completion = await supabase.functions.invoke("signup-verification", { body: { action: "complete" } });
-        if (completion.data?.ok) {
-          setNotice("Your account and workspace are ready.");
-          navigate("/dashboard");
-          return;
-        }
+        setForcePasswordSetup(true);
+        setNotice("Email verified. Set a password to finish securing your account.");
+        return;
       }
       setSignupStep(4);
       setNotice("Phone verified. Check your email to confirm your account before signing in.");
@@ -1260,6 +1255,32 @@ export default function App() {
     } finally {
       setBusy(false);
       resetAuthChallenge();
+    }
+  }
+  async function finishPendingSignup(event: FormEvent) {
+    event.preventDefault();
+    if (!supabase || !user) return;
+    const passwordIssue = validatePassword(newPassword);
+    if (passwordIssue) { setNotice(passwordIssue); return; }
+    if (newPassword !== confirmSignupPassword) { setNotice("The passwords do not match."); return; }
+    setBusy(true); setNotice("");
+    try {
+      const { error: passwordError } = await supabase.auth.updateUser({ password: newPassword });
+      if (passwordError) { setNotice("Could not set your password. Please try again."); return; }
+      const { data, error } = await supabase.functions.invoke("signup-verification", { body: { action: "complete" } });
+      if (error || !data?.ok) {
+        setNotice(data?.error || "Workspace setup could not be completed. Contact support if this continues.");
+        return;
+      }
+      setNewPassword("");
+      setConfirmSignupPassword("");
+      setForcePasswordSetup(false);
+      window.location.replace("/dashboard");
+    } catch (error) {
+      console.error("Pending signup completion failed:", error);
+      setNotice("Account setup could not be completed. Please try again.");
+    } finally {
+      setBusy(false);
     }
   }
   async function signIn(event: FormEvent) {
@@ -1278,10 +1299,11 @@ export default function App() {
       const result = await supabase.auth.signInWithPassword({ email: normalizedEmail, password, options: { captchaToken: captchaToken || undefined } });
       if (result.error) {
         setNotice("Sign-in could not be completed. Check your details or try again shortly.");
+      } else if (result.data.user?.user_metadata?.signup_pending === true) {
+        setForcePasswordSetup(true);
+        setNotice("Set a password to finish securing your account.");
       } else {
-        const completion = await supabase.functions.invoke("signup-verification", { body: { action: "complete" } });
-        if (!completion.error && completion.data?.ok) setNotice("Your account and workspace are ready.");
-        else setNotice("Signed in.");
+        setNotice("Signed in.");
         navigate("/dashboard");
       }
     } catch (error) {
@@ -1837,8 +1859,6 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
               <div className="auth-input-wrap"><input id="signup-full-name" value={signupFullName} onChange={(e) => setSignupFullName(e.target.value)} autoComplete="name" maxLength={120} required placeholder="Your full name" /></div>
               <label htmlFor="signup-phone">Mobile number</label>
               <div className="auth-input-wrap"><input id="signup-phone" type="tel" value={signupPhone} onChange={(e) => setSignupPhone(e.target.value)} autoComplete="tel" maxLength={16} required placeholder="+2547XXXXXXXX" /></div>
-              <div className="auth-password-label"><label htmlFor="auth-password">Password</label></div>
-              <div className="auth-input-wrap"><LockKeyhole size={17}/><input id="auth-password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required placeholder="At least 12 characters" /><button type="button" className="auth-password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div>
             </>}
             {!forgotMode && authMode === "signup" && signupStep === 1 && <>
               <label htmlFor="signup-company">Company / organisation</label>
@@ -1874,6 +1894,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
       </div>
     </div>;
   }
+  if (forcePasswordSetup && user) return <div className="auth-screen"><form className="auth-card" onSubmit={finishPendingSignup}><Brand /><h1>Secure your account</h1><p>Confirm your email is verified. Choose a private password to finish setting up your MobiWave WA workspace.</p><div className="field"><label htmlFor="signup-new-password">New password</label><input id="signup-new-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required placeholder="At least 12 characters" /></div><div className="field"><label htmlFor="signup-confirm-password">Confirm password</label><input id="signup-confirm-password" type="password" value={confirmSignupPassword} onChange={(e) => setConfirmSignupPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required placeholder="Re-enter your password" /></div>{notice && <div className="inline-notice" role="status">{notice}</div>}<button className="primary-button full" disabled={busy}>{busy ? "Securing account…" : "Set password and finish setup"}</button></form></div>;
   if (tenantLoading) return <div className="auth-screen" role="status"><LoaderCircle className="spin" /><span>Loading your inbox…</span></div>;
   const isPlatformRoute = pathname === "/admin" || pathname.startsWith("/admin/");
   if (isPlatformRoute && !platformRole) return <ErrorPage kind="forbidden" />;
