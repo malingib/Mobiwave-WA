@@ -1137,6 +1137,16 @@ export default function App() {
     setUploadProgress(null);
   }, [selectedConversation, tenantId]);
   useEffect(() => { window.scrollTo(0, 0); }, [view]);
+  function continueSignupPersonal(event: FormEvent) {
+    event.preventDefault();
+    if (!isValidEmail(normalizeEmail(email))) { setNotice("Enter a valid work email address."); return; }
+    if (signupFullName.trim().length < 2 || signupFullName.trim().length > 120) { setNotice("Enter your full name."); return; }
+    if (!/^\\+[1-9][0-9]{7,14}$/.test(signupPhone.trim())) { setNotice("Enter your phone number in international format, for example +2547XXXXXXXX."); return; }
+    const passwordIssue = validatePassword(password);
+    if (passwordIssue) { setNotice(passwordIssue); return; }
+    setSignupStep(1);
+    setNotice("");
+  }
   async function signupRequest(payload: Record<string, unknown>) {
     if (!supabase) throw new Error("Authentication service is unavailable.");
     const { data, error } = await supabase.functions.invoke("signup-verification", { body: payload });
