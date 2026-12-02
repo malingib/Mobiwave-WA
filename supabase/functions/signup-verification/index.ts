@@ -112,7 +112,7 @@ Deno.serve(async (request) => {
     const body = await readRequestJson(request, 16 * 1024);
     const action = typeof body.action === "string" ? body.action : "";
     if (!["send", "verify", "complete"].includes(action)) return jsonError("Unsupported signup operation.", 400);
-    if (!await verifyTurnstile(body.captchaToken, request)) return jsonError("Verification could not be completed. Refresh the challenge and try again.", 400);
+    if (action !== "complete" && !await verifyTurnstile(body.captchaToken, request)) return jsonError("Verification could not be completed. Refresh the challenge and try again.", 400);
 
     const pepper = env("SIGNUP_OTP_PEPPER");
     if (!pepper || pepper.length < 32) return jsonError("Signup verification is temporarily unavailable.", 503);
