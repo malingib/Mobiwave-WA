@@ -1226,6 +1226,7 @@ export default function App() {
         password: bootstrapPassword,
         options: {
           captchaToken,
+          emailRedirectTo: PUBLIC_APP_ORIGIN + "/login",
           data: {
             signup_pending: true,
             full_name: signupFullName.trim(),
