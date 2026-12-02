@@ -1177,14 +1177,14 @@ export default function App() {
     if (!captchaToken) { setNotice("Complete the bot-protection check before continuing."); return; }
     setBusy(true); setNotice("");
     try {
-      await signupRequest({
+      const challenge = await signupRequest({
         action: "send", captchaToken, email: normalizedEmail, fullName: signupFullName.trim(),
         phone: signupPhone.trim(), companyName: signupCompanyName.trim(), businessType: signupBusinessType,
         countryCode: signupCountryCode, website: signupWebsite.trim(), workspaceName: signupWorkspaceName.trim(),
         workspaceSlug: slug, termsAccepted: true, privacyPolicyVersion: "2026-12-02",
       });
       setSignupStep(2);
-      setNotice("Verification code sent. It expires in five minutes.");
+      setNotice(challenge.message || "Verification code sent. It expires in five minutes.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not send the verification code.");
     } finally {
