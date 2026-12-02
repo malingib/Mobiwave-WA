@@ -20,7 +20,7 @@ Deno.serve(async (request) => {
     const body = await readRequestJson(request);
     const name = String(body.name ?? "").trim();
     const slug = String(body.slug ?? "").trim().toLowerCase();
-    const email = String(body.email ?? "").trim();
+    const email = String(body.email ?? "").trim().toLowerCase();
     const demoDays = Number(body.demo_days ?? 7); // Default 7-day demo
     
     if (name.length < 2 || name.length > 160 || !/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/.test(slug)) {
@@ -45,20 +45,31 @@ Deno.serve(async (request) => {
     const { data: tenant, error: tenantError } = await admin.from("tenants").insert({ name, slug, is_demo: true }).select("id,name,slug").single();
     if (tenantError) return json({ error: "Could not create workspace: " + tenantError.message }, 400);
     
-    // Create demo user account if it doesn't exist
-    let userId = null;
-    const { data: userList, error: userListError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    if (userListError) {
-      await admin.from("tenants").delete().eq("id", tenant.id);
-      return json({ error: "Could not check existing demo user: " + userListError.message }, 500);
+    // Resolve an existing identity across every Auth user page. The first
+    // 1,000 users are not a complete directory once the project grows.
+    let userId: string | null = null;
+    let existingUser: { id: string } | null = null;
+    let page = 1;
+    while (!existingUser) {
+      const { data: userList, error: userListError } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+      if (userListError) {
+        await admin.from("tenants").delete().eq("id", tenant.id);
+        return json({ error: "Could not check existing demo user." }, 500);
+      }
+      existingUser = userList.users.find((candidate) => candidate.email?.trim().toLowerCase() === email) ?? null;
+      if (existingUser || userList.users.length < 1000) break;
+      page += 1;
     }
-    const existingUser = userList.users.find((candidate) => candidate.email?.toLowerCase() === email.toLowerCase());
     if (existingUser) {
       userId = existingUser.id;
     } else {
+      // Create a high-entropy one-time password; it is never returned or logged.
+      const passwordAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+      const randomBytes = crypto.getRandomValues(new Uint8Array(32));
+      const generatedPassword = Array.from(randomBytes, (byte) => passwordAlphabet[byte & 63]).join("");
       const { data: newUser, error: createUserError } = await admin.auth.admin.createUser({
         email,
-        password: Math.random().toString(36).slice(-12), // Random password
+        password: generatedPassword,
         email_confirm: true,
       });
       if (createUserError) {
