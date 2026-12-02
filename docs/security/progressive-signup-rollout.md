@@ -7,9 +7,9 @@
 3. Verify the OTP (five-minute expiry; 60-second resend cooldown; maximum four sends in a rolling 15-minute window; five incorrect attempts).
 4. Create the Supabase Auth identity only after phone verification. A cryptographically random bootstrap password is used; it is never disclosed or logged.
 5. Supabase sends its normal email confirmation. The user must confirm that email, establish a private password in the authenticated confirmation session, and then complete workspace setup.
-6. A server-side Postgres function creates the tenant, owner membership, settings and usage limits in one transaction. It is idempotent. The legacy create-workspace endpoint refuses to bypass an active pending signup.
+6. A server-side Postgres function creates the tenant, owner membership, settings and usage limits in one transaction. It is idempotent. The legacy create-workspace endpoint refuses to bypass an active pending signup and blocks accounts created after the security cutover unless their pending signup is completed.
 
-The workspace is not provisioned until email confirmation and phone verification have both succeeded and the user has set their own password.
+The workspace is not provisioned until email confirmation and phone verification have both succeeded and the user has set their own password. A database-recorded cutover timestamp also blocks direct Supabase Auth signups from using the legacy workspace-creation endpoint without a completed pending-signup record; accounts created before that cutover retain the legacy workspace-creation path.
 
 ## Required Supabase Edge Function secrets
 
