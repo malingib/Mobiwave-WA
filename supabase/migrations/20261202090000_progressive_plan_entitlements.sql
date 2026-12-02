@@ -7,6 +7,10 @@ alter table public.platform_billing_tiers
   add constraint platform_billing_tiers_optional_setup_fee_check
   check (optional_setup_fee_minor >= 0);
 
+alter table public.platform_billing_tiers
+  alter column feature_flags set default
+  '{"inbox":true,"contacts":true,"templates":true,"campaigns":true,"api":true,"webhooks":false,"ai":false,"automations":false}'::jsonb;
+
 update public.platform_billing_tiers set slug = 'legacy-' || slug
 where slug in ('starter', 'basic', 'pro');
 
