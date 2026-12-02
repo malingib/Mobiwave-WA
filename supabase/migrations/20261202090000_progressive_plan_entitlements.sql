@@ -162,7 +162,7 @@ begin
   end if;
   return new;
 end;
-$;
+$ai_guard$;
 
 drop trigger if exists enforce_tenant_ai_plan on public.tenant_settings;
 create trigger enforce_tenant_ai_plan
@@ -184,7 +184,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path=public,pg_temp
-as $
+as $tier_catalog$
 declare saved_id uuid;
 begin
  if p_optional_setup_fee_minor < 0 then
