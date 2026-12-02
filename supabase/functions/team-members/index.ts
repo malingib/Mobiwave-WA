@@ -26,6 +26,25 @@ Deno.serve(async (request) => {
       if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Enter a valid email address." }, 400);
       if (!(role === "agent" || role === "viewer" || (role === "admin" && actorRole === "owner"))) return json({ error: "You cannot assign that workspace role." }, 403);
 
+      // Fail before sending an invitation when the current subscription has no
+      // remaining seats. The database trigger remains the concurrency-safe
+      // final guard if two invitations race.
+      const [{ count: memberCount, error: memberCountError }, { data: subscription, error: subscriptionError }] = await Promise.all([
+        auth.admin.from("tenant_members").select("user_id", { count: "exact", head: true }).eq("tenant_id", tenantId),
+        auth.admin.from("platform_customer_subscriptions").select("tier_id,status").eq("tenant_id", tenantId).maybeSingle(),
+      ]);
+      if (memberCountError) throw memberCountError;
+      if (subscriptionError) throw subscriptionError;
+      if (subscription?.status === "active" && subscription.tier_id) {
+        const { data: tier, error: tierError } = await auth.admin.from("platform_billing_tiers")
+          .select("max_team_members").eq("id", subscription.tier_id).maybeSingle();
+        if (tierError) throw tierError;
+        const memberLimit = Number(tier?.max_team_members ?? 0);
+        if (memberLimit > 0 && (memberCount ?? 0) >= memberLimit) {
+          return json({ error: `Your current plan allows ${memberLimit} workspace user(s). Upgrade to add another user.`, member_limit: memberLimit }, 409);
+        }
+      }
+
       const findUserByEmail = async () => {
         for (let page = 1; ; page++) {
           const { data, error } = await auth.admin.auth.admin.listUsers({ page, perPage: 1000 });
@@ -68,8 +87,12 @@ Deno.serve(async (request) => {
       return json({ ok: true, invited, member: { user_id: targetUser.id, email, role } }, invited ? 202 : 200);
     }
     if (action !== "list") return json({ error: "Unsupported team action." }, 400);
-    const { data: members, error } = await auth.admin.from("tenant_members").select("user_id,role").eq("tenant_id", tenantId).order("created_at").limit(200);
+    const [{ data: members, error }, { count: memberCount, error: countError }] = await Promise.all([
+      auth.admin.from("tenant_members").select("user_id,role").eq("tenant_id", tenantId).order("created_at").limit(200),
+      auth.admin.from("tenant_members").select("user_id", { count: "exact", head: true }).eq("tenant_id", tenantId),
+    ]);
     if (error) throw error;
+    if (countError) throw countError;
     const usersById = new Map<string, NonNullable<Awaited<ReturnType<typeof auth.admin.auth.admin.getUserById>>["data"]>["user"]>();
     // Look up only this workspace's capped member set. Scanning Auth's global
     // user directory page by page makes a small team view slower as unrelated
@@ -90,7 +113,7 @@ Deno.serve(async (request) => {
       const name = String((user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? email) || "Team member");
       return { user_id: member.user_id, role: member.role, name, email };
     });
-    return json({ members: rows });
+    return json({ members: rows, member_count: memberCount ?? rows.length });
   } catch (error) {
     const message = errorMessage(error);
     return json({ error: message }, /sign in|session is invalid/i.test(message) ? 401 : /permission/i.test(message) ? 403 : 400);

@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 
 export type AuthContext = { userId: string; db: SupabaseClient; admin: SupabaseClient };
-export type TierFeature = "inbox" | "contacts" | "templates" | "campaigns" | "api" | "webhooks";
+export type TierFeature = "inbox" | "contacts" | "templates" | "campaigns" | "api" | "webhooks" | "ai" | "automations";
 export type TenantEntitlements = {
   state: "exempt" | "unassigned" | "active" | "trialing" | "grace" | "past_due" | "suspended" | "paused" | "canceled";
   subscription_status: string | null;

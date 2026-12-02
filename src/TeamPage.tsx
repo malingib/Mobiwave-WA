@@ -27,6 +27,8 @@ type TeamPageProps = { tenantId: string; role: string };
 const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
   const [loading, setLoading] = useState(true);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+  const [memberCount, setMemberCount] = useState(0);
+  const [memberLimit, setMemberLimit] = useState<number | null>(null);
   const [invitations, setInvitations] = useState<TeamInvitation[]>([]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -54,13 +56,18 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      setTeamMembers((data?.members ?? []).map((member: { user_id: string; role: string; name: string; email: string }) => ({
+      const members = (data?.members ?? []).map((member: { user_id: string; role: string; name: string; email: string }) => ({
         id: member.user_id,
         user_id: member.user_id,
         role: member.role,
         created_at: '',
         users: { id: member.user_id, email: member.email, name: member.name, created_at: '' },
-      })));
+      }));
+      setTeamMembers(members);
+      setMemberCount(Number(data?.member_count ?? members.length));
+      const { data: plan, error: planError } = await supabase.rpc('platform_tenant_plan', { p_tenant_id: tenantId });
+      if (!planError) setMemberLimit(Number(plan?.tier?.max_team_members ?? 0));
+      else setMemberLimit(null);
       // The invite flow adds members directly; there is no separate invitation record.
       setInvitations([]);
     } catch (error) {
@@ -126,6 +133,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
   }
 
   const adminCount = teamMembers.filter((member) => member.role === 'admin').length;
+  const atMemberLimit = memberLimit !== null && memberLimit > 0 && memberCount >= memberLimit;
 
   const rolePill = (role: string) => (
     <span className={role === 'admin' ? 'status-pill success' : 'status-pill neutral'}>
@@ -136,6 +144,10 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
   return (
     <MarketingChrome>
       <div className="content">
+        <div className="mb-4 text-sm text-gray-600" aria-live="polite">
+          {memberLimit === null ? "User-seat allowance will be shown when plan details are available." : memberLimit > 0 ? `User seats: ${memberCount} of ${memberLimit} used.` : `User seats: ${memberCount} used · no fixed limit.`}
+          {atMemberLimit ? " Upgrade your plan to add another user." : ""}
+        </div>
         <div className="page-heading">
           <div>
             <span className="eyebrow">Workspace</span>
@@ -143,10 +155,10 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
             <p className="page-description">Manage team access, roles and pending invitations for this business account.</p>
           </div>
           <div className="flex flex-none flex-wrap items-center gap-2">
-            <button type="button" className="btn btn-secondary" onClick={() => setShowAddModal(true)}>
+            <button type="button" className="btn btn-secondary" onClick={() => setShowAddModal(true)} disabled={atMemberLimit} title={atMemberLimit ? "Your current plan has no available user seats." : undefined}>
               <UserPlus size={15} /> Add member
             </button>
-            <button type="button" className="btn btn-primary" onClick={() => setShowInviteModal(true)}>
+            <button type="button" className="btn btn-primary" onClick={() => setShowInviteModal(true)} disabled={atMemberLimit} title={atMemberLimit ? "Your current plan has no available user seats." : undefined}>
               <Mail size={15} /> Invite member
             </button>
           </div>
@@ -277,7 +289,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
             </div>
             <div className="form-actions">
               <button type="button" className="secondary-button" onClick={() => setShowAddModal(false)}>Cancel</button>
-              <button type="button" className="primary-button" onClick={() => void handleAddMember()} disabled={processing}>
+              <button type="button" className="primary-button" onClick={() => void handleAddMember()} disabled={processing || atMemberLimit}>
                 {processing ? 'Adding…' : 'Add member'}
               </button>
             </div>
@@ -308,7 +320,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
             </div>
             <div className="form-actions">
               <button type="button" className="secondary-button" onClick={() => setShowInviteModal(false)}>Cancel</button>
-              <button type="button" className="primary-button" onClick={() => void handleSendInvitation()} disabled={processing}>
+              <button type="button" className="primary-button" onClick={() => void handleSendInvitation()} disabled={processing || atMemberLimit}>
                 {processing ? 'Sending…' : 'Send invitation'}
               </button>
             </div>
