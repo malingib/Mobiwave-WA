@@ -615,7 +615,42 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (!supabase) { setAuthLoading(false); return; }
-    supabase.auth.getSession().then(({ data }) => { applyAuthState(data.session); setAuthLoading(false); }).catch((error: unknown) => { console.error("MobiWave WA session check failed:", error); setNotice("We could not verify your session. Check your connection and reload the page."); setAuthLoading(false); });
+    let mounted = true;
+    const restoreSession = async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        let restored = data.session;
+        if (restored?.access_token) {
+          // Do not trust a locally persisted token until Auth validates it.
+          const validation = await supabase.auth.getUser(restored.access_token);
+          if (validation.error || !validation.data.user) {
+            const refreshed = await supabase.auth.refreshSession();
+            if (refreshed.error || !refreshed.data.session) {
+              await supabase.auth.signOut({ scope: "local" });
+              restored = null;
+            } else {
+              restored = refreshed.data.session;
+            }
+          } else if (validation.data.user.id !== restored.user.id) {
+            await supabase.auth.signOut({ scope: "local" });
+            restored = null;
+          }
+        }
+        if (mounted) applyAuthState(restored);
+      } catch (error) {
+        console.error("MobiWave WA session restoration failed:", error);
+        // Fail closed: never load tenant data with an unvalidated session.
+        await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+        if (mounted) {
+          applyAuthState(null);
+          setNotice("Your session could not be verified. Please sign in again.");
+        }
+      } finally {
+        if (mounted) setAuthLoading(false);
+      }
+    };
+    void restoreSession();
     const { data: listener } = supabase.auth.onAuthStateChange((event, next) => {
       applyAuthState(next);
       if (event === "SIGNED_OUT" && !next && window.location.pathname !== "/login") navigate("/login");
@@ -630,6 +665,7 @@ export default function App() {
     };
     window.addEventListener("unhandledrejection", onRejection);
     return () => {
+      mounted = false;
       listener.subscription.unsubscribe();
       window.removeEventListener("popstate", onPopState);
       window.removeEventListener("unhandledrejection", onRejection);
