@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
-import { checkTenantFeature } from "../_shared/auth.ts";
+import { checkTenantFeature, checkSendAccess } from "../_shared/auth.ts";
 import { decryptToken } from "../_shared/meta.ts";
 import { emitWebhook } from "../_shared/customer-webhooks.ts";
 import { mostAdvancedMetaStatus } from "../_shared/meta-status.ts";
@@ -41,6 +41,8 @@ Deno.serve(async (request) => {
     if (!feature.allowed) {
       return json({ error: "Developer API sending is not included in this workspace plan." }, 403);
     }
+    const sendAccess = await checkSendAccess(admin, tenantId);
+    if (!sendAccess.allowed) return json({ error: sendAccess.error }, sendAccess.httpStatus);
     const rawBody = await readRequestText(request, 131_072);
     if (rawBody === null) return json({ error: "Request body exceeds the 128 KiB limit." }, 413);
     const body = JSON.parse(rawBody);
