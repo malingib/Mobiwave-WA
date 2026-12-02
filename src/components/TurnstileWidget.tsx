@@ -15,12 +15,13 @@ type Props = {
   onVerify: (token: string) => void;
   onExpire: () => void;
   onError: () => void;
+  resetKey: number;
 };
 
 const SCRIPT_ID = "cloudflare-turnstile-api";
 const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
-export function TurnstileWidget({ siteKey, onVerify, onExpire, onError }: Props) {
+export function TurnstileWidget({ siteKey, onVerify, onExpire, onError, resetKey }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
   const callbacksRef = useRef({ onVerify, onExpire, onError });
@@ -57,20 +58,21 @@ export function TurnstileWidget({ siteKey, onVerify, onExpire, onError }: Props)
       script.defer = true;
       document.head.appendChild(script);
     }
+    const handleScriptError = () => callbacksRef.current.onError();
     script.addEventListener("load", render);
-    script.addEventListener("error", callbacksRef.current.onError);
+    script.addEventListener("error", handleScriptError);
     if (window.turnstile) render();
 
     return () => {
       cancelled = true;
       script?.removeEventListener("load", render);
-      script?.removeEventListener("error", callbacksRef.current.onError);
+      script?.removeEventListener("error", handleScriptError);
       if (widgetIdRef.current && window.turnstile) {
         window.turnstile.remove(widgetIdRef.current);
         widgetIdRef.current = null;
       }
     };
-  }, [siteKey]);
+  }, [siteKey, resetKey]);
 
   return <div ref={containerRef} className="auth-turnstile" aria-label="Bot protection verification" />;
 }
