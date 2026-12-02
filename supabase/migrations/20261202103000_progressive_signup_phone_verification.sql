@@ -29,7 +29,7 @@ create table if not exists public.pending_signups (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint pending_signups_email_format check (email = lower(email) and length(email) between 5 and 254),
-  constraint pending_signups_phone_format check (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'),
+  constraint pending_signups_phone_format check (phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),
   constraint pending_signups_workspace_slug_format check (workspace_slug ~ '^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$')
 );
 
@@ -54,8 +54,8 @@ create index if not exists signup_challenge_events_ip_idx
 
 alter table public.pending_signups enable row level security;
 alter table public.signup_challenge_events enable row level security;
-revoke all on public.pending_signups from anon, authenticated;
-revoke all on public.signup_challenge_events from anon, authenticated;
+revoke all on public.pending_signups from public, anon, authenticated;
+revoke all on public.signup_challenge_events from public, anon, authenticated;
 grant all on public.pending_signups to service_role;
 grant all on public.signup_challenge_events to service_role;
 
@@ -85,10 +85,10 @@ declare
   v_last_sent timestamptz;
   v_count integer;
 begin
-  if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$'
+  if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
     or length(v_email) > 254
     or p_full_name is null or length(trim(p_full_name)) not between 2 and 120
-    or p_phone_e164 !~ '^\\+[1-9][0-9]{7,14}$'
+    or p_phone_e164 !~ '^\+[1-9][0-9]{7,14}$'
     or p_company_name is null or length(trim(p_company_name)) not between 2 and 160
     or p_business_type is null or length(trim(p_business_type)) not between 2 and 80
     or p_country_code !~ '^[A-Z]{2}$'
