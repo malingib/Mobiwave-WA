@@ -404,11 +404,14 @@ export default function App() {
   const [signupWebsite, setSignupWebsite] = useState("");
   const [signupWorkspaceName, setSignupWorkspaceName] = useState("");
   const [signupWorkspaceSlug, setSignupWorkspaceSlug] = useState("");
+  const [workspaceSlugStatus, setWorkspaceSlugStatus] = useState<"idle" | "checking" | "available" | "taken" | "error">("idle");
   const [signupTermsAccepted, setSignupTermsAccepted] = useState(false);
   const [signupPhoneVerified, setSignupPhoneVerified] = useState(false);
   const [forcePasswordSetup, setForcePasswordSetup] = useState(false);
   const [confirmSignupPassword, setConfirmSignupPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmSignupPassword, setShowConfirmSignupPassword] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
   const [profileName, setProfileName] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -1161,6 +1164,21 @@ export default function App() {
     setCaptchaToken("");
     setCaptchaResetKey((value) => value + 1);
   }
+  async function checkWorkspaceSlug() {
+    const slug = signupWorkspaceSlug.trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/.test(slug) || !supabase) {
+      setWorkspaceSlugStatus("idle");
+      return;
+    }
+    setWorkspaceSlugStatus("checking");
+    try {
+      const { data, error } = await supabase.functions.invoke("signup-verification", { body: { action: "check_slug", workspaceSlug: slug } });
+      if (error || !data?.ok) { setWorkspaceSlugStatus("error"); return; }
+      setWorkspaceSlugStatus(data.available ? "available" : "taken");
+    } catch {
+      setWorkspaceSlugStatus("error");
+    }
+  }
   async function sendSignupOtp(event?: FormEvent) {
     event?.preventDefault();
     if (!supabase) return;
@@ -1174,6 +1192,9 @@ export default function App() {
       setNotice("Enter your company and workspace details. The workspace URL must use 3–64 lowercase letters, numbers or hyphens."); return;
     }
     if (!signupTermsAccepted) { setNotice("Accept the Terms of Service and Privacy Policy to continue."); return; }
+    const slugCheck = await signupRequest({ action: "check_slug", workspaceSlug: slug });
+    if (!slugCheck.available) { setWorkspaceSlugStatus("taken"); setNotice("That workspace URL is already in use. Choose another URL."); return; }
+    setWorkspaceSlugStatus("available");
     if (!captchaToken) { setNotice("Complete the bot-protection check before continuing."); return; }
     setBusy(true); setNotice("");
     try {
@@ -1877,7 +1898,8 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
               <label htmlFor="signup-workspace">Workspace name</label>
               <div className="auth-input-wrap"><input id="signup-workspace" value={signupWorkspaceName} onChange={(e) => { const value = e.target.value; setSignupWorkspaceName(value); setSignupWorkspaceSlug(value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 64)); }} maxLength={80} required placeholder="Your workspace" /></div>
               <label htmlFor="signup-workspace-slug">Workspace URL</label>
-              <div className="auth-input-wrap"><input id="signup-workspace-slug" value={signupWorkspaceSlug} onChange={(e) => setSignupWorkspaceSlug(e.target.value.toLowerCase())} maxLength={64} required placeholder="your-workspace" /></div>
+              <div className="auth-input-wrap"><input id="signup-workspace-slug" value={signupWorkspaceSlug} onBlur={() => void checkWorkspaceSlug()} onChange={(e) => { setSignupWorkspaceSlug(e.target.value.toLowerCase()); setWorkspaceSlugStatus("idle"); }} maxLength={64} required placeholder="your-workspace" /></div>
+              {workspaceSlugStatus !== "idle" && <div className="auth-feedback" role="status">{workspaceSlugStatus === "checking" ? "Checking workspace URL…" : workspaceSlugStatus === "available" ? "Workspace URL is available." : workspaceSlugStatus === "taken" ? "This workspace URL is already in use. Choose another." : "Could not check availability. Try again."}</div>}<div className="auth-input-wrap" style={{display:"none"}}></div>
               <label className="auth-terms-row"><input type="checkbox" checked={signupTermsAccepted} onChange={(e) => setSignupTermsAccepted(e.target.checked)} /> <span>I agree to the <a href="https://mobiwave.co.ke/terms" target="_blank" rel="noreferrer">Terms of Service</a> and <a href="https://mobiwave.co.ke/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.</span></label>
             </>}
             {!forgotMode && authMode === "signup" && signupStep === 2 && <>
@@ -1898,7 +1920,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
       </div>
     </div>;
   }
-  if ((forcePasswordSetup || user?.user_metadata?.signup_pending === true) && user) return <div className="auth-screen"><form className="auth-card" onSubmit={finishPendingSignup}><Brand /><h1>Secure your account</h1><p>Confirm your email is verified. Choose a private password to finish setting up your MobiWave WA workspace.</p><div className="field"><label htmlFor="signup-new-password">New password</label><input id="signup-new-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required placeholder="At least 12 characters" /></div><div className="field"><label htmlFor="signup-confirm-password">Confirm password</label><input id="signup-confirm-password" type="password" value={confirmSignupPassword} onChange={(e) => setConfirmSignupPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required placeholder="Re-enter your password" /></div>{notice && <div className="inline-notice" role="status">{notice}</div>}<button className="primary-button full" disabled={busy}>{busy ? "Securing account…" : "Set password and finish setup"}</button></form></div>;
+  if ((forcePasswordSetup || user?.user_metadata?.signup_pending === true) && user) return <div className="auth-screen"><form className="auth-card" onSubmit={finishPendingSignup}><Brand /><h1>Secure your account</h1><p>Confirm your email is verified. Choose a private password to finish setting up your MobiWave WA workspace.</p><div className="field"><label htmlFor="signup-new-password">New password</label><div className="auth-input-wrap"><input id="signup-new-password" type={showNewPassword ? "text" : "password"} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required placeholder="At least 12 characters" /><button type="button" className="auth-password-toggle" onClick={() => setShowNewPassword((value) => !value)} aria-label={showNewPassword ? "Hide new password" : "Show new password"}>{showNewPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div></div><div className="field"><label htmlFor="signup-confirm-password">Confirm password</label><div className="auth-input-wrap"><input id="signup-confirm-password" type={showConfirmSignupPassword ? "text" : "password"} value={confirmSignupPassword} onChange={(e) => setConfirmSignupPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required placeholder="Re-enter your password" /><button type="button" className="auth-password-toggle" onClick={() => setShowConfirmSignupPassword((value) => !value)} aria-label={showConfirmSignupPassword ? "Hide confirmation password" : "Show confirmation password"}>{showConfirmSignupPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div></div>{notice && <div className="inline-notice" role="status">{notice}</div>}<button className="primary-button full" disabled={busy}>{busy ? "Securing account…" : "Set password and finish setup"}</button></form></div>;
   if (tenantLoading) return <div className="auth-screen" role="status"><LoaderCircle className="spin" /><span>Loading your inbox…</span></div>;
   const isPlatformRoute = pathname === "/admin" || pathname.startsWith("/admin/");
   if (isPlatformRoute && !platformRole) return <ErrorPage kind="forbidden" />;
