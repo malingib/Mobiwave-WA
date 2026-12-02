@@ -26,6 +26,25 @@ Deno.serve(async (request) => {
       if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Enter a valid email address." }, 400);
       if (!(role === "agent" || role === "viewer" || (role === "admin" && actorRole === "owner"))) return json({ error: "You cannot assign that workspace role." }, 403);
 
+      // Fail before sending an invitation when the current subscription has no
+      // remaining seats. The database trigger remains the concurrency-safe
+      // final guard if two invitations race.
+      const [{ count: memberCount, error: memberCountError }, { data: subscription, error: subscriptionError }] = await Promise.all([
+        auth.admin.from("tenant_members").select("user_id", { count: "exact", head: true }).eq("tenant_id", tenantId),
+        auth.admin.from("platform_customer_subscriptions").select("tier_id,status").eq("tenant_id", tenantId).maybeSingle(),
+      ]);
+      if (memberCountError) throw memberCountError;
+      if (subscriptionError) throw subscriptionError;
+      if (subscription?.status === "active" && subscription.tier_id) {
+        const { data: tier, error: tierError } = await auth.admin.from("platform_billing_tiers")
+          .select("max_team_members").eq("id", subscription.tier_id).maybeSingle();
+        if (tierError) throw tierError;
+        const memberLimit = Number(tier?.max_team_members ?? 0);
+        if (memberLimit > 0 && (memberCount ?? 0) >= memberLimit) {
+          return json({ error: `Your current plan allows ${memberLimit} workspace user(s). Upgrade to add another user.`, member_limit: memberLimit }, 409);
+        }
+      }
+
       const findUserByEmail = async () => {
         for (let page = 1; ; page++) {
           const { data, error } = await auth.admin.auth.admin.listUsers({ page, perPage: 1000 });
