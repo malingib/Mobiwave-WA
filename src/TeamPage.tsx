@@ -287,7 +287,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
             </div>
             <div className="form-actions">
               <button type="button" className="secondary-button" onClick={() => setShowAddModal(false)}>Cancel</button>
-              <button type="button" className="primary-button" onClick={() => void handleAddMember()} disabled={processing}>
+              <button type="button" className="primary-button" onClick={() => void handleAddMember()} disabled={processing || atMemberLimit}>
                 {processing ? 'Adding…' : 'Add member'}
               </button>
             </div>
@@ -318,7 +318,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
             </div>
             <div className="form-actions">
               <button type="button" className="secondary-button" onClick={() => setShowInviteModal(false)}>Cancel</button>
-              <button type="button" className="primary-button" onClick={() => void handleSendInvitation()} disabled={processing}>
+              <button type="button" className="primary-button" onClick={() => void handleSendInvitation()} disabled={processing || atMemberLimit}>
                 {processing ? 'Sending…' : 'Send invitation'}
               </button>
             </div>
