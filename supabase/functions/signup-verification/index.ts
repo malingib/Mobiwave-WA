@@ -169,6 +169,7 @@ Deno.serve(async (request) => {
       if (stored === "rate_limited") return jsonError("Too many verification requests. Try again later.", 429);
       if (stored === "cooldown") return jsonError("Wait 60 seconds before requesting another code.", 429);
       if (stored === "already_completed") return jsonError("This signup has already been completed. Sign in instead.", 409);
+      if (stored === "account_exists") return json({ ok: true, message: "If the details are eligible, a verification code will be sent. If you do not receive one, check your details or sign in." });
       if (stored !== "sent") return jsonError("Review the signup details and try again.", 422);
 
       if (!await sendSms(phone, otp)) {
