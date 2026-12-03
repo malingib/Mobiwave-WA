@@ -526,7 +526,8 @@ test("late campaign counts cannot replace the campaign currently selected", asyn
 
   await signIn(page);
   await openView(page, "Campaigns");
-  await page.getByRole("button", { name: "Details" }).filter({ has: page.locator("..").getByText("First campaign") }).click();
+  const firstCampaignRow = page.locator(".campaign-row").filter({ hasText: "First campaign" });
+  await firstCampaignRow.getByRole("button", { name: "Details" }).click();
   await firstCampaignStartedGate;
 
   await page.getByRole("button", { name: "Close campaign details" }).click();
