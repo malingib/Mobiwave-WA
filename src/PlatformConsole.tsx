@@ -197,6 +197,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<PlatformTenant | null>(null);
+  const [billingTenantId, setBillingTenantId] = useState<string | null>(null);
   const [detail, setDetail] = useState<TenantDetail | null>(null);
   const [detailError, setDetailError] = useState("");
   const [detailLoading, setDetailLoading] = useState(false);
@@ -472,7 +473,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
         </header>
 
         <section className="platform-content">
-          {section === "billing" ? <PlatformBilling /> : section === "health" ? (
+          {section === "billing" ? <PlatformBilling initialCustomerId={billingTenantId} onInitialCustomerHandled={() => setBillingTenantId(null)} /> : section === "health" ? (
             <>
               <div className="platform-heading">
                 <div>
@@ -918,6 +919,19 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
 
             <div className="modal-actions">
               <span className="modal-action-hint">{selected.is_member ? "You are a member of this workspace." : "This platform account is not a member of this workspace."}</span>
+              {canManage && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setSelected(null);
+                    setBillingTenantId(selected.tenant_id);
+                    setSection("billing");
+                  }}
+                >
+                  Manage billing &amp; plan <CircleDollarSign size={14} />
+                </button>
+              )}
               {selected.is_member ? (
                 <a className="btn btn-primary" href={`/dashboard?tenant=${selected.tenant_id}`}>
                   Open client workspace <ArrowUpRight size={14} />
