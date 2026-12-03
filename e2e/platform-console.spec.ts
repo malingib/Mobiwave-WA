@@ -341,3 +341,20 @@ test("late tenant profile refresh cannot replace the newly selected workspace", 
   await expect(page.getByText("Bluewave Workspace Details", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bluewave Logistics", exact: true })).toBeVisible();
 });
+
+
+test("tenant detail dialog restores page scrolling and focus lifecycle when closed", async ({ page }) => {
+  await mockPlatformBackend(page);
+  await signIn(page);
+
+  const opener = page.getByRole("button", { name: "Open workspace Acme Retail" });
+  await opener.focus();
+  await opener.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect.poll(() => page.locator("body").evaluate((body) => getComputedStyle(body).overflow)).toBe("hidden");
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect.poll(() => page.locator("body").evaluate((body) => body.style.overflow)).toBe("");
+  await expect(opener).toBeFocused();
+});
