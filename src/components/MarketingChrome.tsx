@@ -6,12 +6,15 @@ export function MarketingChrome({ children }: { children: ReactNode }) {
   return <div className="dashboard-page">{children}</div>;
 }
 
-/** Parent-style wordmark: the official MobiWave logo in a white rounded box. */
+/** Product lockup: MobiWave WA symbol with a compact wordmark. */
 export function BrandLockup({ dark = false }: { dark?: boolean }) {
   return (
-    <span className={"inline-flex items-center rounded-xl bg-white px-3 py-1.5 shadow-sm " + (dark ? "ring-1 ring-white/15" : "")}>
-      <img src="/branding/mw-logo.svg" alt="MobiWave" className="h-5 w-auto" />
-      <span className="ml-2 font-sans text-[10px] font-bold tracking-wide text-brand-blue">WA</span>
+    <span className={"inline-flex items-center gap-2 rounded-xl bg-white px-3 py-1.5 shadow-sm " + (dark ? "ring-1 ring-white/15" : "")}>
+      <img src="/branding/mobiwave-wa-symbol.svg" alt="" aria-hidden="true" className="h-8 w-8 shrink-0" />
+      <span className="inline-flex items-baseline gap-1.5">
+        <span className="font-sans text-[15px] font-bold tracking-tight text-[#0B2345]">MobiWave</span>
+        <span className="rounded-md bg-[#08A99D] px-1.5 py-0.5 font-sans text-[10px] font-bold tracking-wide text-white">WA</span>
+      </span>
     </span>
   );
 }
@@ -57,13 +60,8 @@ export function MarketingNav({ items = defaultNav, current }: { items?: NavItem[
             <a href="/login?mode=signup" className="btn btn-secondary btn-pill btn-sm">Get started <ArrowUpRight size={14} /></a>
             <a href="/login" className="btn btn-primary btn-pill btn-sm">Login</a>
           </div>
-          <button
-            type="button"
-            className="icon-btn lg:hidden"
-            aria-label={open ? "Close menu" : "Open menu"}
-            aria-expanded={open}
-            onClick={() => setOpen((value) => !value)}
-          >
+          <button type="button" className="icon-btn lg:hidden" aria-label={open ? "Close menu" : "Open menu"}
+            aria-expanded={open} onClick={() => setOpen((value) => !value)}>
             {open ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
@@ -72,12 +70,8 @@ export function MarketingNav({ items = defaultNav, current }: { items?: NavItem[
       {open && (
         <nav className="border-t border-white/20 bg-white/95 px-5 pb-4 pt-2 backdrop-blur lg:hidden" aria-label="Mobile navigation">
           {items.map((item) => (
-            <a
-              key={item.label}
-              href={item.href}
-              onClick={() => setOpen(false)}
-              className="block rounded-md px-2 py-2.5 text-[14px] font-medium text-[#3d4b5c] hover:bg-white"
-            >
+            <a key={item.label} href={item.href} onClick={() => setOpen(false)}
+              className="block rounded-md px-2 py-2.5 text-[14px] font-medium text-[#3d4b5c] hover:bg-white">
               {item.label}
             </a>
           ))}
@@ -146,7 +140,6 @@ export function FinalCTA({
             {cta} <ArrowRight size={15} />
           </a>
         </div>
-        {/* Decorative chat mockup */}
         <div className="rounded-2xl border border-white bg-white p-5 shadow-[0_20px_50px_-20px_rgba(89,85,209,0.25)]">
           <div className="mb-4 flex items-center gap-2 border-b border-[#eef0f6] pb-3">
             <span className="h-2.5 w-2.5 rounded-full bg-[#e0e3ec]" />
@@ -167,9 +160,7 @@ export function FinalCTA({
           </div>
           <div className="mt-4 flex items-center gap-2 rounded-full border border-[#eef0f6] bg-[#fafbfe] px-4 py-2.5">
             <span className="text-[12px] text-[#9aa8b2]">Type your message…</span>
-            <span className="ml-auto flex h-6 w-6 items-center justify-center rounded-full bg-brand-blue text-white">
-              <ArrowUpRight size={12} />
-            </span>
+            <span className="ml-auto flex h-6 w-6 items-center justify-center rounded-full bg-brand-blue text-white"><ArrowUpRight size={12} /></span>
           </div>
         </div>
       </div>
