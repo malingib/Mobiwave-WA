@@ -313,10 +313,10 @@ export default function PlatformBilling() {
     
     // Check if anything actually changed
     const tierChanged = selectedTier !== (customer.tier_id ?? "");
-    const statusChanged = requestedStatus !== (customer.subscription_status ?? "");
-    const billingNameChanged = billingName !== customer.billing_name;
-    const billingEmailChanged = billingEmail !== customer.billing_email;
+    const statusChanged = Boolean(requestedStatus) && requestedStatus !== (customer.subscription_status ?? "");
     const originalDraft = customerDefaults(customer);
+    const billingNameChanged = billingName !== originalDraft.billingName;
+    const billingEmailChanged = billingEmail !== originalDraft.billingEmail;
     const billingReferenceChanged = customerDraft.billingReference.trim() !== originalDraft.billingReference;
     const billingAddressChanged = customerDraft.billingAddress.trim() !== originalDraft.billingAddress;
     const notesChanged = customerDraft.notes.trim() !== originalDraft.notes;
@@ -325,6 +325,8 @@ export default function PlatformBilling() {
     if (!tierChanged && !statusChanged && !billingNameChanged && !billingEmailChanged && 
         !billingReferenceChanged && !billingAddressChanged && !notesChanged && !startsOnChanged) {
       setCustomer(null);
+      setCustomerDraft(null);
+      setCustomerStatus("");
       return;
     }
     
