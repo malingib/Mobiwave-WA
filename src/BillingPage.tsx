@@ -55,6 +55,8 @@ const BillingPage: React.FC<BillingPageProps> = ({ tenantId }) => {
   const [checkoutInvoiceId, setCheckoutInvoiceId] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const checkoutRequestId = useRef(0);
+  const activeTenantId = useRef(tenantId);
+  activeTenantId.current = tenantId;
 
   useEffect(() => {
     checkoutRequestId.current += 1;
@@ -109,7 +111,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ tenantId }) => {
         body: { invoice_id: invoice.id },
       });
       if (invokeError) throw invokeError;
-      if (requestId !== checkoutRequestId.current || requestedTenantId !== tenantId) return;
+      if (requestId !== checkoutRequestId.current || activeTenantId.current !== requestedTenantId) return;
       if (!data?.authorization_url || typeof data.authorization_url !== 'string') {
         throw new Error(data?.error || 'Paystack did not return a checkout link.');
       }
