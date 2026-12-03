@@ -2549,7 +2549,39 @@
   .platform-footnote { display: flex; align-items: flex-start; gap: 0.45rem; font-size: 0.75rem; line-height: 1.5; color: var(--color-text-faint); }
   .platform-footnote svg { flex: none; margin-top: 0.1rem; color: var(--color-brand-500); }
   .platform-footer { background: var(--color-surface); }
-  .platform-detail { display: flex; max-width: 44rem; flex-direction: column; gap: 1rem; padding: 1.35rem; }
+  .platform-detail {
+    display: flex;
+    width: min(100%, 54rem);
+    max-width: 54rem;
+    max-height: calc(100dvh - 2rem);
+    flex-direction: column;
+    gap: 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1.35rem;
+  }
+  .platform-detail-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: .35rem;
+    border: 1px solid var(--color-hairline);
+    border-radius: .7rem;
+    background: var(--color-surface);
+    scrollbar-width: thin;
+  }
+  .platform-detail-tabs button { flex: 0 0 auto; }
+  .platform-detail .modal-actions {
+    position: sticky;
+    bottom: -1.35rem;
+    z-index: 3;
+    margin: 0 -1.35rem -1.35rem;
+    padding: .85rem 1.35rem;
+    border-top: 1px solid var(--color-hairline);
+    background: var(--color-surface);
+  }
   .platform-detail-connection {
     display: flex;
     flex-wrap: wrap;
