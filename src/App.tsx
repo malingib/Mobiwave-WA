@@ -2530,7 +2530,8 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
           </p>
           <p className="muted small">Without a payment method on the WhatsApp Business Account, Meta stops delivery after the free service-message allowance. Keep a valid payment method in Meta Billing.</p>
         </div>}
-        {metaStatus?.enabled && metaStatus?.verified && <MetaBillingPanel tenantId={tenantId as string} canManage={isAdmin}/>}\n        <div className="panel form-panel" id="integration-webhook">
+        {metaStatus?.enabled && metaStatus?.verified && <MetaBillingPanel tenantId={tenantId as string} canManage={isAdmin}/>}
+        <div className="panel form-panel" id="integration-webhook">
           <h2>2. Configure Meta's webhook callback</h2>
           <p className="muted small">Meta requires a callback URL and verification token. Configure these in your Meta app and subscribe to the messages field before verifying the connection. The token is stored as a hash and shown only when generated; it cannot be retrieved after leaving this screen.</p>
           <div className="field"><span className="field-label">Callback URL</span><div className="copyable-value"><code>{META_WEBHOOK_CALLBACK_URL}</code><button type="button" className="secondary-button compact" onClick={()=>void copyIntegrationValue(META_WEBHOOK_CALLBACK_URL,"Callback URL")}>Copy URL</button></div></div>
