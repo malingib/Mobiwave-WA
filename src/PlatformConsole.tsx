@@ -417,19 +417,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
     return () => { active = false; };
   }, [selected]);
 
-  useEffect(() => {
-    if (!selected) return;
-    const original = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSelected(null);
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.body.style.overflow = original;
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [selected]);
+
 
   useEffect(() => {
     if (!navOpen) return;
