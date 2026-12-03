@@ -30,6 +30,17 @@ Deno.serve(async (request) => {
     if (!feature.allowed) return json({ error: "Inbox messaging is not included in this workspace plan." }, 403);
     const sendAccess = await checkSendAccess(admin, tenantId);
     if (!sendAccess.allowed) return json({ error: sendAccess.error }, sendAccess.httpStatus);
+    const { data: tenantRateAllowed, error: tenantRateError } = await admin.rpc("claim_tenant_message_rate_limit", {
+      p_tenant_id: tenantId,
+      p_limit: 60,
+    });
+    if (tenantRateError) {
+      console.error("Could not verify tenant message rate limit:", tenantRateError.code);
+      return json({ error: "Message request limits could not be verified. No message was submitted." }, 503);
+    }
+    if (tenantRateAllowed !== true) {
+      return json({ error: "This workspace has exceeded its limit of 60 message requests per minute." }, 429);
+    }
     const { data: integration, error: integrationError } = await admin.from("meta_integrations").select("*").eq("tenant_id", tenantId).eq("enabled", true).maybeSingle();
     if (integrationError || !integration?.encrypted_access_token || !integration.phone_number_id) return json({ error: "Official Meta Cloud API is not configured and enabled for this workspace." }, 409);
     const { data: contact } = await admin.from("contacts").select("id,consent_status").eq("tenant_id", tenantId).eq("phone_e164", to).maybeSingle();
