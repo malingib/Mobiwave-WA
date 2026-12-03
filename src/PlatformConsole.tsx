@@ -939,14 +939,14 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                   <form className="platform-detail-section platform-profile-form" onSubmit={saveTenantProfile}>
                     <h3>Company profile</h3>
                     <p className="platform-detail-help">Update the workspace and company contact details. The workspace URL slug is intentionally immutable to protect existing links.</p>
-                    <label>Workspace name
+                    <label className="platform-profile-field">Workspace name
                       <input required minLength={1} maxLength={160} value={profileDraft.name} onChange={(event) => setProfileDraft((current) => current ? { ...current, name: event.target.value } : current)} />
                     </label>
-                    <label>Legal / company name
+                    <label className="platform-profile-field">Legal / company name
                       <input maxLength={160} value={profileDraft.companyName} onChange={(event) => setProfileDraft((current) => current ? { ...current, companyName: event.target.value } : current)} />
                     </label>
                     <div className="platform-profile-grid">
-                      <label>Business type
+                      <label className="platform-profile-field">Business type
                         <select value={profileDraft.businessType} onChange={(event) => setProfileDraft((current) => current ? { ...current, businessType: event.target.value } : current)}>
                           <option value="">Not specified</option>
                           <option value="business">Business</option>
@@ -956,18 +956,18 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                           <option value="other">Other</option>
                         </select>
                       </label>
-                      <label>Country code
+                      <label className="platform-profile-field">Country code
                         <input maxLength={2} pattern="[A-Za-z]{2}" placeholder="KE" value={profileDraft.countryCode} onChange={(event) => setProfileDraft((current) => current ? { ...current, countryCode: event.target.value.toUpperCase() } : current)} />
                       </label>
                     </div>
-                    <label>Website
+                    <label className="platform-profile-field">Website
                       <input type="url" maxLength={2048} placeholder="https://" value={profileDraft.website} onChange={(event) => setProfileDraft((current) => current ? { ...current, website: event.target.value } : current)} />
                     </label>
-                    <label>Business contact phone
+                    <label className="platform-profile-field">Business contact phone
                       <input type="tel" maxLength={32} value={profileDraft.contactPhone} onChange={(event) => setProfileDraft((current) => current ? { ...current, contactPhone: event.target.value } : current)} />
                     </label>
                     {profileError && <div className="inline-notice" role="alert">{profileError}</div>}
-                    {profileSuccess && <div className="inline-notice is-success" role="status">{profileSuccess}</div>}
+                    {profileSuccess && <div className="notice success" role="status">{profileSuccess}</div>}
                     <div className="platform-profile-actions">
                       <button type="submit" className="btn btn-primary" disabled={profileSaving}>
                         {profileSaving ? "Saving…" : "Save company profile"}
