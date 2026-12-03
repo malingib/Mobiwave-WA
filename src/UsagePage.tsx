@@ -79,7 +79,7 @@ const UsagePage: React.FC<UsagePageProps> = ({ tenantId }) => {
           .eq('tenant_id', requestedTenantId).not('started_at', 'is', null).gte('started_at', since),
         supabase.from('wa_templates').select('id', { count: 'exact', head: true })
           .eq('tenant_id', requestedTenantId).gte('created_at', since),
-        supabase.rpc('tenant_meta_allowance', { p_tenant_id: tenantId }),
+        supabase.rpc('tenant_meta_allowance', { p_tenant_id: requestedTenantId }),
       ]);
 
       if (requestId !== usageRequestId.current) return;
