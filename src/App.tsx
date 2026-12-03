@@ -2558,13 +2558,13 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
           <div className="form-grid">
             <div className="field">
               <span className="field-label">Free service messages used</span>
-              <strong>{new Intl.NumberFormat("en-KE").format(metaAllowance.free_service_used ?? 0)} / {new Intl.NumberFormat("en-KE").format(metaAllowance.free_limit ?? 1000)}</strong>
-              <small className="muted small">{new Intl.NumberFormat("en-KE").format(metaAllowance.free_service_remaining ?? 0)} free service message(s) remaining</small>
+              <strong>{metaAllowance.free_service_used == null ? "Unavailable" : new Intl.NumberFormat("en-KE").format(metaAllowance.free_service_used)} / {new Intl.NumberFormat("en-KE").format(metaAllowance.free_limit ?? 1000)}</strong>
+              <small className="muted small">{metaAllowance.free_service_remaining == null ? "Allowance remaining unavailable" : `${new Intl.NumberFormat("en-KE").format(metaAllowance.free_service_remaining)} free service message(s) remaining`}</small>
             </div>
             <div className="field">
               <span className="field-label">Billable delivered this month</span>
-              <strong>{new Intl.NumberFormat("en-KE").format(metaAllowance.billable_delivered ?? 0)}</strong>
-              <small className="muted small">{Object.keys(metaAllowance.billable_by_category ?? {}).length ? Object.entries(metaAllowance.billable_by_category ?? {}).map(([category, count]) => `${category}: ${new Intl.NumberFormat("en-KE").format(Number(count))}`).join(" · ") : "No billable template deliveries recorded"}</small>
+              <strong>{metaAllowance.billable_delivered == null ? "Unavailable" : new Intl.NumberFormat("en-KE").format(metaAllowance.billable_delivered)}</strong>
+              <small className="muted small">{Object.keys(metaAllowance.billable_by_category ?? {}).length ? Object.entries(metaAllowance.billable_by_category ?? {}).map(([category, count]) => `${category}: ${new Intl.NumberFormat("en-KE").format(Number(count))}`).join(" · ") : metaAllowance.has_pricing_data === false ? "No pricing data returned by Meta yet" : "Billable category breakdown unavailable"}</small>
             </div>
             <div className="field">
               <span className="field-label">Messaging limit</span>
@@ -2573,13 +2573,13 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
             </div>
           </div>
           <div aria-hidden style={{ height: 8, background: "var(--color-hairline)", borderRadius: 999, overflow: "hidden", marginTop: 8 }}>
-            <div style={{ width: `${Math.min(100, Math.round(((metaAllowance.free_service_used ?? 0) / Math.max(1, metaAllowance.free_limit ?? 1000)) * 100))}%`, height: "100%", background: "var(--color-success)" }} />
+            <div style={{ width: `${metaAllowance.free_service_used == null ? 0 : Math.min(100, Math.round((metaAllowance.free_service_used / Math.max(1, metaAllowance.free_limit ?? 1000)) * 100))}%`, height: "100%", background: "var(--color-success)" }} />
           </div>
           <p className="muted small" style={{ marginTop: 8 }}>
             {metaAllowance.has_pricing_data === false
               ? "No delivered message with Meta pricing details has been recorded yet. Send a test message and check again."
               : `Resets ${metaAllowance.period_end ? new Date(metaAllowance.period_end).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : "at the start of next month"} (${metaAllowance.waba_timezone ?? "Africa/Nairobi"}).`}
-            {metaAllowance.unknown_pricing ? ` ${metaAllowance.unknown_pricing} delivered message(s) did not include pricing details.` : ""}
+            {metaAllowance.unknown_pricing != null && metaAllowance.unknown_pricing > 0 ? ` ${metaAllowance.unknown_pricing} delivered message(s) did not include pricing details.` : ""}
           </p>
           <p className="muted small">Without a payment method on the WhatsApp Business Account, Meta stops delivery after the free service-message allowance. Keep a valid payment method in Meta Billing.</p>
         </div>}
