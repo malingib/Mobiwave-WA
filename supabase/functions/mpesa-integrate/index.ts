@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders, readRequestText } from "../_shared/cors.ts";
 import { classifyMpesaResultCode } from "../_shared/mpesa-status.ts";
+import { toDarajaAmount } from "../_shared/mpesa-amount.ts";
 import {
   CommercialError,
   ErrorCode,
@@ -328,7 +329,7 @@ async function initiatePayment(_req: Request, tenant_id: string, paymentRequest:
       Password: password,
       Timestamp: timestamp,
       TransactionType: 'CustomerPayBillOnline',
-      Amount: Math.round(paymentRequest.amount * 100), // Convert to cents
+      Amount: toDarajaAmount(paymentRequest.amount), // Daraja accepts whole KES, not cents
       PartyA: paymentRequest.phone_number,
       PartyB: mpesaConfig.shortcode,
       PhoneNumber: paymentRequest.phone_number,
@@ -536,7 +537,7 @@ async function checkPaymentStatus(body: PaymentRequest, tenant_id: string): Prom
       JSON.stringify({
         success: true,
         status: newStatus,
-        transaction: transaction
+        transaction: updatedTransaction
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 }
     );
