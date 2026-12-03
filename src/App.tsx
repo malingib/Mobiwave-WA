@@ -1664,7 +1664,7 @@ export default function App() {
         baseCount(),
         baseCount().eq("status", "queued"),
         baseCount().eq("status", "sending"),
-        baseCount().in("status", ["sent", "delivered", "read"]),
+        baseCount().in("status", ["accepted", "sent", "delivered", "read"]),
         baseCount().in("status", ["delivered", "read"]),
         baseCount().eq("status", "read"),
         baseCount().eq("status", "failed"),
@@ -2631,7 +2631,7 @@ Content-Type: application/json
             <div className="campaign-detail-stats">
               {[
                 ["Recipients", campaignCountsLoading ? "…" : String(campaignCounts?.total ?? 0)],
-                ["Sent", campaignCountsLoading ? "…" : String(campaignCounts?.sent ?? 0)],
+                ["Accepted by Meta", campaignCountsLoading ? "…" : String(campaignCounts?.sent ?? 0)],
                 ["Delivered", campaignCountsLoading ? "…" : String(campaignCounts?.delivered ?? 0)],
                 ["Read", campaignCountsLoading ? "…" : String(campaignCounts?.read ?? 0)],
                 ["Queued", campaignCountsLoading ? "…" : String(campaignCounts?.queued ?? 0)],
