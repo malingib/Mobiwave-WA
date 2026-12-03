@@ -78,6 +78,7 @@ async function mockPlatformBackend(
   let mockCompanyName = "Acme Retail";
   let mockBillingExempt = false;
   let mockDemo = false;
+  const mockAdminAudit: Array<{ action: string; created_at: string }> = [];
 
   await page.route("**/auth/v1/**", async (route) => {
     const request = route.request();
@@ -107,6 +108,7 @@ async function mockPlatformBackend(
     if (path.includes("/rpc/platform_tenant_detail")) return json(route, {
       tenant: { id: "client-1", name: "Acme Retail", slug: "acme-retail", created_at: "2026-09-12T09:00:00.000Z", company_name: mockCompanyName, business_type: "business", country_code: "KE", website: "https://acme.test", contact_phone: "+254700111222" },
       admin: { billing_exempt: mockBillingExempt, is_demo: mockDemo },
+      admin_audit: mockAdminAudit,
       counts: { members: 4, contacts: 128, opted_in: 120, open_conversations: 6, campaigns: 3, approved_templates: 5, messages_30d: 412, outcome_unknown_30d: 0, last_message_at: "2026-11-02T08:00:00.000Z" },
       integration: { connected: true, verified: true, enabled: true, display_phone_number: "+254700111222", verified_name: "Acme Retail", last_error_code: null, last_health_check_at: "2026-11-02T08:00:00.000Z", messaging_limit_tier: "Tier 1", quality_rating: "GREEN" },
       delivery_health: { queued: 0, failed: 0, dead: 0, oldest_pending_at: null },
@@ -120,16 +122,19 @@ async function mockPlatformBackend(
     if (path.includes("/rpc/platform_update_tenant_profile")) {
       const payload = request.postDataJSON() as { p_company_name?: string | null };
       mockCompanyName = payload.p_company_name || "";
+      mockAdminAudit.unshift({ action: "tenant_profile_updated", created_at: new Date().toISOString() });
       return json(route, "client-1");
     }
     if (path.includes("/rpc/platform_set_billing_exemption")) {
       const payload = request.postDataJSON() as { p_exempt?: boolean };
       mockBillingExempt = Boolean(payload.p_exempt);
+      mockAdminAudit.unshift({ action: "set_billing_exemption", created_at: new Date().toISOString() });
       return json(route, null);
     }
     if (path.includes("/rpc/platform_set_tenant_demo")) {
       const payload = request.postDataJSON() as { p_is_demo?: boolean };
       mockDemo = Boolean(payload.p_is_demo);
+      mockAdminAudit.unshift({ action: "tenant_demo_designation_updated", created_at: new Date().toISOString() });
       return json(route, null);
     }
     if (path.includes("/rpc/platform_billing_data")) return json(route, {
@@ -232,6 +237,12 @@ test("platform owner can edit tenant company profile and audited account designa
   await expect(page.getByText("MobiWave subscription invoices are exempt for this workspace.")).toBeVisible();
   await page.getByRole("button", { name: "Mark as demo" }).click();
   await expect(page.getByText("This workspace is designated as a demo account.")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Activity" }).click();
+  await expect(page.getByText("Administrative audit history")).toBeVisible();
+  await expect(page.getByText("tenant profile updated")).toBeVisible();
+  await expect(page.getByText("tenant demo designation updated")).toBeVisible();
+  await expect(page.getByText("set billing exemption")).toBeVisible();
 });
 
 test("platform owner with a client membership can switch into that client workspace", async ({ page }) => {
