@@ -3,6 +3,7 @@ import {
   serviceRoleClient,
 } from "../_shared/auth.ts";
 import { corsHeaders, json } from "../_shared/cors.ts";
+import { shouldPauseCampaignAfterLaunchFailure } from "../_shared/campaign-worker-policy.ts";
 
 // Continues campaign batches that a human started, and starts scheduled drafts
 // that have come due. Invoked once a minute by pg_cron with the internal token.
@@ -69,16 +70,19 @@ Deno.serve(async (request) => {
       }
       failed++;
       console.error("Campaign worker launch failed", campaign.id, response.status, detail.slice(0, 500));
-      if (campaign.status === "draft") {
-        // Stop auto-retrying a scheduled draft that cannot launch. The draft
-        // stays available for a person to fix and send manually.
+      const pauseForAccessOrQuota = shouldPauseCampaignAfterLaunchFailure(response.status, detail);
+      if (pauseForAccessOrQuota) {
+        // Billing, feature access, and exhausted monthly quota should pause
+        // both scheduled drafts and running campaigns. Keep scheduled_at so
+        // the original schedule remains visible for audit; an administrator
+        // can resume after the account issue or monthly quota is resolved.
+        await admin.from("campaigns").update({ status: "paused", updated_at: new Date().toISOString() })
+          .eq("id", campaign.id).eq("tenant_id", campaign.tenant_id).in("status", ["draft", "running"]);
+      } else if (campaign.status === "draft") {
+        // Stop auto-retrying a scheduled draft with a configuration/provider
+        // error. Keep the draft available for a person to fix and send manually.
         await admin.from("campaigns").update({ scheduled_at: null, updated_at: new Date().toISOString() })
           .eq("id", campaign.id).eq("tenant_id", campaign.tenant_id).eq("status", "draft");
-      } else if (response.status === 402 || response.status === 403) {
-        // Billing or feature access that no longer allows campaigns should pause
-        // the queue instead of failing the same batch every minute.
-        await admin.from("campaigns").update({ status: "paused", updated_at: new Date().toISOString() })
-          .eq("id", campaign.id).eq("tenant_id", campaign.tenant_id).eq("status", "running");
       }
     } catch (cause) {
       failed++;
