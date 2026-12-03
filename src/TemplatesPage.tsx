@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, Clock3, FileText, LoaderCircle, Plus, RefreshCw, Search, XCircle } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import "./templates.css";
@@ -53,19 +53,35 @@ export default function TemplatesPage({ tenantId, isAdmin, metaConnected, onNoti
   const [quickReply, setQuickReply] = useState("");
   const [securityRecommendation, setSecurityRecommendation] = useState(true);
   const [expirationMinutes, setExpirationMinutes] = useState("");
+  const activeTenantId = useRef(tenantId);
+  const templateLoadRequestId = useRef(0);
+  const templateActionRequestId = useRef(0);
+  activeTenantId.current = tenantId;
 
   const loadTemplates = async () => {
-    if (!supabase || !tenantId) { setTemplates([]); setLoading(false); return; }
+    const requestedTenantId = tenantId;
+    const requestId = ++templateLoadRequestId.current;
+    if (!supabase || !requestedTenantId) {
+      if (requestId === templateLoadRequestId.current && activeTenantId.current === requestedTenantId) {
+        setTemplates([]);
+        setLoading(false);
+      }
+      return;
+    }
     setLoading(true);
     const { data, error } = await supabase.from("wa_templates")
       .select("id,meta_template_name,language_code,category,meta_status,components,meta_template_id,rejection_reason,synced_at,created_at")
-      .eq("tenant_id", tenantId).order("updated_at", { ascending: false });
+      .eq("tenant_id", requestedTenantId).order("updated_at", { ascending: false });
+    if (requestId !== templateLoadRequestId.current || activeTenantId.current !== requestedTenantId) return;
     if (error) onNotice("Could not load templates: " + error.message);
     else setTemplates((data ?? []) as Template[]);
     setLoading(false);
   };
 
-  useEffect(() => { void loadTemplates(); }, [tenantId]);
+  useEffect(() => {
+    void loadTemplates();
+    return () => { templateLoadRequestId.current += 1; };
+  }, [tenantId]);
 
   useEffect(() => {
     const client = supabase;
@@ -99,8 +115,11 @@ export default function TemplatesPage({ tenantId, isAdmin, metaConnected, onNoti
 
   async function syncTemplates() {
     if (!supabase || !tenantId) return;
+    const requestedTenantId = tenantId;
+    const requestId = ++templateActionRequestId.current;
     setBusy(true);
-    const { data, error } = await supabase.functions.invoke("meta-sync-templates", { body: { tenant_id: tenantId } });
+    const { data, error } = await supabase.functions.invoke("meta-sync-templates", { body: { tenant_id: requestedTenantId } });
+    if (requestId !== templateActionRequestId.current || activeTenantId.current !== requestedTenantId) return;
     setBusy(false);
     if (error || data?.error || !Number.isFinite(Number(data?.synced))) {
       onNotice(data?.error ?? error?.message ?? "Meta did not confirm template synchronization.");
@@ -113,10 +132,12 @@ export default function TemplatesPage({ tenantId, isAdmin, metaConnected, onNoti
   async function submitTemplate(event: FormEvent) {
     event.preventDefault();
     if (!supabase || !tenantId) return;
+    const requestedTenantId = tenantId;
+    const requestId = ++templateActionRequestId.current;
     setBusy(true);
     const { data, error } = await supabase.functions.invoke("meta-create-template", {
       body: {
-        tenant_id: tenantId,
+        tenant_id: requestedTenantId,
         name: name.trim().toLowerCase(),
         category,
         language,
@@ -129,6 +150,7 @@ export default function TemplatesPage({ tenantId, isAdmin, metaConnected, onNoti
         code_expiration_minutes: expirationMinutes,
       },
     });
+    if (requestId !== templateActionRequestId.current || activeTenantId.current !== requestedTenantId) return;
     setBusy(false);
     if (error || data?.error || data?.ok !== true || !data?.template?.id) {
       onNotice(data?.error ?? error?.message ?? "Meta did not confirm template submission.");
