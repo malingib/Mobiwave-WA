@@ -4,7 +4,7 @@ set -euo pipefail
 : "${DATABASE_URL:?DATABASE_URL must point to the disposable CI PostgreSQL service}"
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-migration="$repo_root/supabase/migrations/20261125180004_explicit_subscription_admin_override.sql"
+migration="$repo_root/supabase/migrations/20261125181034_explicit_subscription_admin_override.sql"
 tmpfile="$(mktemp)"
 tmpdir="$(mktemp -d)"
 trap 'rm -f "$tmpfile"; rm -rf "$tmpdir"' EXIT
