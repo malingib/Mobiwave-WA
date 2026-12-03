@@ -79,6 +79,11 @@ export default function TemplatesPage({ tenantId, isAdmin, metaConnected, onNoti
   };
 
   useEffect(() => {
+    templateActionRequestId.current += 1;
+    setBusy(false);
+    setShowComposer(false);
+    setTemplates([]);
+    setLoading(Boolean(tenantId));
     void loadTemplates();
     return () => { templateLoadRequestId.current += 1; };
   }, [tenantId]);
