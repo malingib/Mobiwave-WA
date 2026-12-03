@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   Activity,
@@ -45,8 +46,13 @@ type PlatformTenant = {
   is_member: boolean;
 };
 
+type TenantProfileDraft = {
+  name: string; companyName: string; businessType: string; countryCode: string; website: string; contactPhone: string;
+};
+
 type TenantDetail = {
-  tenant: { id: string; name: string; slug: string; created_at: string };
+  tenant: { id: string; name: string; slug: string; created_at: string; company_name: string | null; business_type: string | null; country_code: string | null; website: string | null; contact_phone: string | null };
+  admin?: { billing_exempt: boolean; is_demo: boolean };
   counts: {
     members: number; contacts: number; opted_in: number; open_conversations: number;
     campaigns: number; approved_templates: number; messages_30d: number;
@@ -201,7 +207,13 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
   const [detail, setDetail] = useState<TenantDetail | null>(null);
   const [detailError, setDetailError] = useState("");
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailTab, setDetailTab] = useState<"overview" | "integration" | "billing" | "activity">("overview");
+  const [detailTab, setDetailTab] = useState<"overview" | "integration" | "billing" | "activity" | "profile" | "admin">("overview");
+  const [profileDraft, setProfileDraft] = useState<TenantProfileDraft | null>(null);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [profileSuccess, setProfileSuccess] = useState("");
+  const [adminSaving, setAdminSaving] = useState(false);
+  const [adminError, setAdminError] = useState("");
   const [navOpen, setNavOpen] = useState(false);
   const [section, setSection] = useState<PlatformSection>("clients");
   const [health, setHealth] = useState<SystemHealth | null>(null);
