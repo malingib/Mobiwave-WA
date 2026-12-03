@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, Activity, MessageCircle, X } from "lucide-react";
+import { Check, Activity, X } from "lucide-react";
 
 /* Brand lockup used across sidebar, auth and error screens. */
 export function Brand({ compact = false, iconOnly = false, tone = "onLight" }: { compact?: boolean; iconOnly?: boolean; tone?: "onDark" | "onLight" }) {
