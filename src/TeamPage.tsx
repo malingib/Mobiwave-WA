@@ -19,8 +19,6 @@ interface TeamInvitation {
   email: string;
   role: string;
   created_at: string;
-  expires_at: string;
-  invited_by: string;
 }
 
 type TeamPageProps = { tenantId: string; role: string };
@@ -76,12 +74,12 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
       if (requestId !== fetchRequestId.current || requestedTenantId !== tenantId) return;
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      const members = (data?.members ?? []).map((member: { user_id: string; role: string; name: string; email: string }) => ({
+      const members = (data?.members ?? []).map((member: { user_id: string; role: string; name: string; email: string; created_at?: string }) => ({
         id: member.user_id,
         user_id: member.user_id,
         role: member.role,
-        created_at: '',
-        users: { id: member.user_id, email: member.email, name: member.name, created_at: '' },
+        created_at: member.created_at ?? '',
+        users: { id: member.user_id, email: member.email, name: member.name, created_at: member.created_at ?? '' },
       }));
       setTeamMembers(members);
       setMemberCount(Number(data?.member_count ?? members.length));
@@ -90,7 +88,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
       if (!planError) setMemberLimit(Number(plan?.tier?.max_team_members ?? 0));
       else setMemberLimit(null);
       // The invite flow adds members directly; there is no separate invitation record.
-      setInvitations([]);
+      setInvitations((data?.pending_invitations ?? []) as TeamInvitation[]);
     } catch (error) {
       if (requestId !== fetchRequestId.current || requestedTenantId !== tenantId) return;
       console.error('Error fetching team data:', error);
@@ -325,7 +323,26 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
           </div>
         </div>
         <div className="source-list">
-          <Empty icon={<Mail size={22} />} title="No pending invitations" text="Invited teammates join as soon as they accept their email invitation." />
+          {invitations.length === 0 ? (
+            <Empty icon={<Mail size={22} />} title="No pending invitations" text="Invited teammates will appear here until they accept their email invitation." />
+          ) : (
+            <>
+              <div className="source-table-head team-head">
+                <span>Email</span><span>Role</span><span>Invited</span><span>Status</span>
+              </div>
+              {invitations.map((invitation) => (
+                <div className="source-row team-row" key={invitation.id}>
+                  <div className="source-main">
+                    <span className="source-icon"><Mail size={15} /></span>
+                    <div className="source-text"><strong>{invitation.email}</strong><small>Invitation sent by email</small></div>
+                  </div>
+                  <span>{rolePill(invitation.role)}</span>
+                  <span className="muted small">{invitation.created_at ? formatDate(invitation.created_at) : '—'}</span>
+                  <span className="status-pill warning">Awaiting acceptance</span>
+                </div>
+              ))}
+            </>
+          )}
         </div>
       </div>
 
