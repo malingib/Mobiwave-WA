@@ -73,14 +73,18 @@ export function MetaBillingPanel({ tenantId, canManage }: { tenantId: string; ca
   return <section className="panel form-panel" id="integration-meta-billing">
     <div className="integration-head">
       <div className="integration-logo"><CreditCard size={22}/></div>
-      <div><strong>Meta Billing</strong><p>Billing configuration reported by the connected WhatsApp account</p></div>
+      <div><strong>Meta Billing</strong><p>Your WhatsApp account's payments and balances are managed directly by Meta</p></div>
+      <a className="secondary-button compact" href="https://business.facebook.com/billing_hub" target="_blank" rel="noopener noreferrer">
+        <CreditCard size={15}/>Manage on Meta
+      </a>
       <button type="button" className="secondary-button compact" onClick={() => void refresh()} disabled={!canManage || loading}>
         <RefreshCw size={15}/>{loading ? "Checking…" : data ? "Refresh" : "Check Meta"}
       </button>
     </div>
     {!canManage && <p className="muted small">Only workspace owners and admins can retrieve Meta billing details.</p>}
     {error && <div className="inline-notice" role="alert"><AlertCircle size={16}/> {error}</div>}
-    {!data && !error && <p className="muted small">Check the connected WABA for its billing currency, funding reference and payment-configuration availability. This does not initiate a payment or send a WhatsApp message.</p>}
+    <div className="privacy-note"><CreditCard size={17}/><div><strong>Payments stay in your Meta account</strong><p>Add or change the payment method, review available balance or outstanding charges, make payments, and download invoices in Meta Billing &amp; payments. Sign in with an account that has financial permissions for the WhatsApp account connected to this workspace.</p><a href="https://business.facebook.com/billing_hub" target="_blank" rel="noopener noreferrer">Open Meta Billing &amp; payments ↗</a></div></div>
+    {!data && !error && <p className="muted small">The optional check below displays only billing configuration and usage data that Meta makes available to this integration. It cannot add funds, make payments, change payment methods or confirm that an invoice is paid.</p>}
     {data && <>
       <div className="form-grid">
         <div className="field"><span className="field-label">Billing currency</span><strong>{data.account.currency || "Not reported"}</strong></div>
@@ -92,7 +96,7 @@ export function MetaBillingPanel({ tenantId, canManage }: { tenantId: string; ca
         <div className="field"><span className="field-label">Available Meta balance</span><strong>Not available from this API</strong><small className="muted small">No balance value is inferred or shown as zero.</small></div>
       </div>
       <div className="privacy-note"><CheckCircle2 size={17}/><div><strong>Meta account check completed</strong><p>{data.notice}</p><small className="muted small">Checked {new Date(data.checked_at).toLocaleString()}</small></div></div>
-      <p className="muted small">{data.spend.message} {data.balance.message} {data.billing_model.message} Pricing analytics are estimates, not a receipt or proof of payment. For actual payments, top-ups or invoices, open the business's Meta Business Suite billing area.</p>
+      <p className="muted small">{data.spend.message} {data.balance.message} {data.billing_model.message} Pricing analytics are estimates, not a receipt or proof of payment. Manage all actual payments, top-ups, payment methods, balances and invoices directly in Meta.</p>
     </>}
   </section>;
 }
