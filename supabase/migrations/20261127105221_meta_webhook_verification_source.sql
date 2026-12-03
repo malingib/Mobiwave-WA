@@ -1,0 +1,5 @@
+-- Historical duplicate migration record from production.
+-- The identical webhook_verification_source SQL was already applied by
+-- 20261127102238_meta_webhook_verification_source.sql. This no-op file keeps
+-- the second production migration version represented without reapplying
+-- the same ALTER TABLE and constraint creation on a fresh database.
