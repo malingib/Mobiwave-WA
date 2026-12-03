@@ -222,7 +222,6 @@ test("platform owner can navigate tenant details and open the matching billing e
 
 test("platform owner can edit tenant company profile and audited account designations", async ({ page }) => {
   await mockPlatformBackend(page);
-  page.on("dialog", (dialog) => dialog.accept());
   await signIn(page);
 
   await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
