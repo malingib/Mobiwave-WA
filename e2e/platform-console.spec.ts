@@ -101,6 +101,23 @@ async function mockPlatformBackend(
     const path = url.pathname;
     if (request.method() === "OPTIONS") return json(route, {}, 200);
     if (path.includes("/rpc/platform_tenant_overview")) return json(route, tenants);
+    if (path.includes("/rpc/platform_tenant_detail")) return json(route, {
+      tenant: { id: "client-1", name: "Acme Retail", slug: "acme-retail", created_at: "2026-09-12T09:00:00.000Z" },
+      counts: { members: 4, contacts: 128, opted_in: 120, open_conversations: 6, campaigns: 3, approved_templates: 5, messages_30d: 412, outcome_unknown_30d: 0, last_message_at: "2026-11-02T08:00:00.000Z" },
+      integration: { connected: true, verified: true, enabled: true, display_phone_number: "+254700111222", verified_name: "Acme Retail", last_error_code: null, last_health_check_at: "2026-11-02T08:00:00.000Z", messaging_limit_tier: "Tier 1", quality_rating: "GREEN" },
+      delivery_health: { queued: 0, failed: 0, dead: 0, oldest_pending_at: null },
+      meta_events: { pending: 0, dead_letter: 0 },
+      alerts: [],
+      recent_deliveries: [],
+      plan: { status: "active", tier_name: "Basic", currency: "KES", monthly_price_minor: 300000, starts_on: "2026-09-12", ends_on: null },
+      billing: { open_invoices: 0, outstanding_minor: 0, paid_minor: 300000 },
+      mpesa: { configured: false, environment: null, recent: [] },
+    });
+    if (path.includes("/rpc/platform_billing_data")) return json(route, {
+      tiers: [{ id: "tier-basic", name: "Basic", description: "Basic plan", currency: "KES", monthly_price_minor: 300000, setup_fee_minor: 500000, optional_setup_fee_minor: 0, active: true, slug: "basic", is_public: true, display_order: 1, featured: false, feature_highlights: [], feature_flags: { inbox: true, contacts: true, templates: true, campaigns: true, api: true, webhooks: false, ai: false, automations: false }, max_team_members: 1, monthly_message_limit: 10000, monthly_ai_request_limit: 0 }],
+      customers: [{ tenant_id: "client-1", name: "Acme Retail", slug: "acme-retail", billing_name: "Acme Retail", billing_email: "billing@acme.test", registration_email: "owner@acme.test", billing_reference: "", billing_address: "", notes: "", tier_id: "tier-basic", tier_name: "Basic", subscription_status: "active", currency: "KES", monthly_price_minor: 300000, invoice_count: 0, outstanding_minor: 0, paid_minor: 300000 }],
+      invoices: [],
+    });
     const table = path.split("/").pop() ?? "";
     if (table === "platform_admins") return json(route, platformRole ? [{ role: platformRole }] : []);
     if (table === "tenant_members") return json(route, memberships);
@@ -156,6 +173,27 @@ test("platform owner sees a separate client-workspace console instead of the cli
   await expect(page.getByRole("heading", { name: "Acme Retail", exact: true })).toBeVisible();
   await expect(page.getByText("This platform account is not a member of this workspace.")).toBeVisible();
   await expect(page.getByRole("link", { name: /Open client workspace/ })).toHaveCount(0);
+});
+
+test("platform owner can navigate tenant details and open the matching billing editor", async ({ page }) => {
+  await mockPlatformBackend(page);
+  await signIn(page);
+
+  await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
+  await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Workspace overview" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Integrations" }).click();
+  await expect(page.getByRole("heading", { name: "Integration and delivery" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Billing" }).click();
+  await expect(page.getByRole("heading", { name: "Plan and billing" })).toBeVisible();
+
+  await page.getByRole("button", { name: /Manage billing & plan/ }).click();
+  await expect(page.getByRole("heading", { name: "Billing & accounts", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Acme Retail", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Legal / billing name *")).toHaveValue("Acme Retail");
 });
 
 test("platform owner with a client membership can switch into that client workspace", async ({ page }) => {
