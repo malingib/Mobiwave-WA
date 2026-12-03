@@ -509,24 +509,29 @@ async function checkPaymentStatus(body: PaymentRequest, tenant_id: string): Prom
     const paymentResultCode = String(statusData.ResultCode ?? "");
     const newStatus = classifyMpesaResultCode(statusData.ResultCode);
 
-    await supabase
+    const { data: updatedTransaction, error: transactionUpdateError } = await supabase
       .from('mpesa_transactions')
       .update({
         status: newStatus,
         result_code: /^\d+$/.test(paymentResultCode) ? Number.parseInt(paymentResultCode, 10) : null,
-        result_description: statusData.ResponseDescription,
+        result_description: statusData.ResultDesc || statusData.ResponseDescription || null,
         updated_at: new Date().toISOString()
       })
-      .eq('id', transaction.id);
+      .eq('id', transaction.id)
+      .select('*')
+      .single();
+    if (transactionUpdateError || !updatedTransaction) {
+      throw new CommercialError(ErrorCode.DATABASE_ERROR, 'Could not save the verified M-Pesa transaction status');
+    }
 
-    // Update payment status
-    await supabase
+    // Preserve pending while Daraja has not supplied a final payment result.
+    const { error: paymentUpdateError } = await supabase
       .from('platform_payments')
-      .update({
-        status: newStatus === 'completed' ? 'completed' : 'failed',
-        updated_at: new Date().toISOString()
-      })
+      .update({ status: newStatus, updated_at: new Date().toISOString() })
       .eq('mpesa_transaction_id', transaction_id);
+    if (paymentUpdateError) {
+      throw new CommercialError(ErrorCode.DATABASE_ERROR, 'Could not update the M-Pesa payment record');
+    }
 
     // If payment completed, handle successful payment
     if (newStatus === 'completed') {
