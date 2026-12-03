@@ -68,6 +68,50 @@ Deno.serve(async (request) => {
       graphGet(optionalStatusUrl, token),
     ]);
     const configurations = Array.isArray(paymentResult.body.data) ? paymentResult.body.data : null;
+
+    // Pricing analytics can return approximate message charges for accounts
+    // billed directly by Meta. Meta withholds COST for some partner-billed
+    // accounts, so missing cost is represented as unavailable, never as zero.
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const startSeconds = Math.floor(monthStart.getTime() / 1000);
+    const endSeconds = Math.floor(now.getTime() / 1000);
+    const pricingField = "pricing_analytics.start(" + startSeconds + ").end(" + endSeconds +
+      ").granularity(MONTHLY).metric_types([COST,VOLUME]).dimensions([PRICING_CATEGORY,PRICING_TYPE,COUNTRY])";
+    const pricingUrl = "https://graph.facebook.com/" + GRAPH_VERSION + "/" + accountId +
+      "?fields=" + encodeURIComponent(pricingField);
+    const pricingResult = await graphGet(pricingUrl, token);
+    const pricingGroups = Array.isArray(pricingResult.body.data) ? pricingResult.body.data as Record<string, unknown>[] : [];
+    const pricingPoints = pricingGroups.flatMap((group) =>
+      Array.isArray(group.data_points) ? group.data_points as Record<string, unknown>[] : [group]
+    );
+    const numeric = (value: unknown): number | null => {
+      if (typeof value !== "number" && typeof value !== "string") return null;
+      if (String(value).trim() === "") return null;
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : null;
+    };
+    const costs = pricingPoints.map((point) => {
+      const raw = point.cost;
+      if (Array.isArray(raw)) {
+        const amount = raw.find((item) => item && typeof item === "object" &&
+          (item as Record<string, unknown>).type === "amount_spent") as Record<string, unknown> | undefined;
+        return numeric(amount?.value);
+      }
+      if (raw && typeof raw === "object") {
+        const object = raw as Record<string, unknown>;
+        return numeric(object.amount_spent ?? object.value);
+      }
+      return numeric(raw);
+    });
+    const volumes = pricingPoints.map((point) => numeric(point.volume ?? point.delivered));
+    const hasCost = costs.some((value) => value !== null);
+    const hasVolume = volumes.some((value) => value !== null);
+    const pricingStatus = !pricingResult.ok ? "unavailable" :
+      pricingPoints.length === 0 ? "no_data" : hasCost ? "available" : "cost_unavailable";
+    const totalCost = hasCost ? costs.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null;
+    const totalVolume = hasVolume ? volumes.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null;
+
     const account = accountResult.body;
     const fundingReference = account.primary_funding_id;
     const liteStatus = typeof optionalStatusResult.body.marketing_messages_lite_api_status === "string"
@@ -87,6 +131,20 @@ Deno.serve(async (request) => {
         payment_configurations_count: configurations ? configurations.length : null,
         marketing_messages_lite_api_status: liteStatus,
         marketing_messages_onboarding_status: onboardingStatus,
+      },
+      spend: {
+        status: pricingStatus,
+        period_start: monthStart.toISOString(),
+        period_end: now.toISOString(),
+        currency: typeof account.currency === "string" ? account.currency : null,
+        approximate: true,
+        total_cost: totalCost,
+        delivered_volume: totalVolume,
+        message: pricingStatus === "available"
+          ? "Approximate Meta message charges returned by pricing analytics; this is not a paid invoice or remaining credit balance."
+          : pricingStatus === "no_data"
+            ? "Meta returned no pricing analytics rows for the current month."
+            : "Meta did not return cost data for this account and period. This can occur for partner-billed accounts or when pricing analytics access is unavailable.",
       },
       balance: {
         available: false,
