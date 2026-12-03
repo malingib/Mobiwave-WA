@@ -850,7 +850,10 @@ export default function App() {
   const tierFeatureAvailable = useCallback((feature: TierFeature) => {
     // Mirror private.tenant_feature_enabled exactly, so the navigation never
     // offers a screen the database would refuse to load.
-    if (tenantPlanLoading || !tenantPlan) return true;
+    // Entitlements must fail closed while the plan is loading or if the
+    // lookup fails. The database remains the enforcement boundary, but the
+    // client UI must not advertise restricted capabilities during uncertainty.
+    if (tenantPlanLoading || !tenantPlan) return false;
     if (tenantPlan.state === "exempt") return true;
     if (!tenantPlan.state || !["active", "trialing", "grace", "past_due"].includes(tenantPlan.state)) return false;
     return tenantPlan.tier?.feature_flags?.[feature] === true;
