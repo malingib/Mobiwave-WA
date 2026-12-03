@@ -75,6 +75,9 @@ async function mockPlatformBackend(
   const platformRole = options.platformRole === undefined ? "owner" : options.platformRole;
   const memberships = options.memberships ?? [];
   const tenants = options.tenants ?? platformTenants.map((tenant) => ({ ...tenant, is_member: memberships.some((membership) => membership.tenant_id === tenant.tenant_id) }));
+  let mockCompanyName = "Acme Retail";
+  let mockBillingExempt = false;
+  let mockDemo = false;
 
   await page.route("**/auth/v1/**", async (route) => {
     const request = route.request();
@@ -102,7 +105,8 @@ async function mockPlatformBackend(
     if (request.method() === "OPTIONS") return json(route, {}, 200);
     if (path.includes("/rpc/platform_tenant_overview")) return json(route, tenants);
     if (path.includes("/rpc/platform_tenant_detail")) return json(route, {
-      tenant: { id: "client-1", name: "Acme Retail", slug: "acme-retail", created_at: "2026-09-12T09:00:00.000Z" },
+      tenant: { id: "client-1", name: "Acme Retail", slug: "acme-retail", created_at: "2026-09-12T09:00:00.000Z", company_name: mockCompanyName, business_type: "business", country_code: "KE", website: "https://acme.test", contact_phone: "+254700111222" },
+      admin: { billing_exempt: mockBillingExempt, is_demo: mockDemo },
       counts: { members: 4, contacts: 128, opted_in: 120, open_conversations: 6, campaigns: 3, approved_templates: 5, messages_30d: 412, outcome_unknown_30d: 0, last_message_at: "2026-11-02T08:00:00.000Z" },
       integration: { connected: true, verified: true, enabled: true, display_phone_number: "+254700111222", verified_name: "Acme Retail", last_error_code: null, last_health_check_at: "2026-11-02T08:00:00.000Z", messaging_limit_tier: "Tier 1", quality_rating: "GREEN" },
       delivery_health: { queued: 0, failed: 0, dead: 0, oldest_pending_at: null },
@@ -113,6 +117,21 @@ async function mockPlatformBackend(
       billing: { open_invoices: 0, outstanding_minor: 0, paid_minor: 300000 },
       mpesa: { configured: false, environment: null, recent: [] },
     });
+    if (path.includes("/rpc/platform_update_tenant_profile")) {
+      const payload = request.postDataJSON() as { p_company_name?: string | null };
+      mockCompanyName = payload.p_company_name || "";
+      return json(route, "client-1");
+    }
+    if (path.includes("/rpc/platform_set_billing_exemption")) {
+      const payload = request.postDataJSON() as { p_exempt?: boolean };
+      mockBillingExempt = Boolean(payload.p_exempt);
+      return json(route, null);
+    }
+    if (path.includes("/rpc/platform_set_tenant_demo")) {
+      const payload = request.postDataJSON() as { p_is_demo?: boolean };
+      mockDemo = Boolean(payload.p_is_demo);
+      return json(route, null);
+    }
     if (path.includes("/rpc/platform_billing_data")) return json(route, {
       tiers: [{ id: "tier-basic", name: "Basic", description: "Basic plan", currency: "KES", monthly_price_minor: 300000, setup_fee_minor: 500000, optional_setup_fee_minor: 0, active: true, slug: "basic", is_public: true, display_order: 1, featured: false, feature_highlights: [], feature_flags: { inbox: true, contacts: true, templates: true, campaigns: true, api: true, webhooks: false, ai: false, automations: false }, max_team_members: 1, monthly_message_limit: 10000, monthly_ai_request_limit: 0 }],
       customers: [{ tenant_id: "client-1", name: "Acme Retail", slug: "acme-retail", billing_name: "Acme Retail", billing_email: "billing@acme.test", registration_email: "owner@acme.test", billing_reference: "", billing_address: "", notes: "", tier_id: "tier-basic", tier_name: "Basic", subscription_status: "active", currency: "KES", monthly_price_minor: 300000, invoice_count: 0, outstanding_minor: 0, paid_minor: 300000 }],
@@ -194,6 +213,25 @@ test("platform owner can navigate tenant details and open the matching billing e
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Acme Retail", exact: true })).toBeVisible();
   await expect(page.getByLabel("Legal / billing name *")).toHaveValue("Acme Retail");
+});
+
+test("platform owner can edit tenant company profile and audited account designations", async ({ page }) => {
+  await mockPlatformBackend(page);
+  page.on("dialog", (dialog) => dialog.accept());
+  await signIn(page);
+
+  await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
+  await page.getByRole("tab", { name: "Company profile" }).click();
+  await expect(page.getByRole("heading", { name: "Company profile" })).toBeVisible();
+  await page.getByLabel("Legal / company name").fill("Acme Holdings Ltd");
+  await page.getByRole("button", { name: "Save company profile" }).click();
+  await expect(page.getByRole("status").getByText("Company profile saved.")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Administration" }).click();
+  await page.getByRole("button", { name: "Grant exemption" }).click();
+  await expect(page.getByText("MobiWave subscription invoices are exempt for this workspace.")).toBeVisible();
+  await page.getByRole("button", { name: "Mark as demo" }).click();
+  await expect(page.getByText("This workspace is designated as a demo account.")).toBeVisible();
 });
 
 test("platform owner with a client membership can switch into that client workspace", async ({ page }) => {
