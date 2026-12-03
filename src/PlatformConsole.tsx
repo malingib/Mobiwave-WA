@@ -201,6 +201,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
   const [detail, setDetail] = useState<TenantDetail | null>(null);
   const [detailError, setDetailError] = useState("");
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailTab, setDetailTab] = useState<"overview" | "integration" | "billing" | "activity">("overview");
   const [navOpen, setNavOpen] = useState(false);
   const [section, setSection] = useState<PlatformSection>("clients");
   const [health, setHealth] = useState<SystemHealth | null>(null);
@@ -700,7 +701,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                       className="platform-table-row"
                       key={tenant.tenant_id}
                       aria-label={`Open workspace ${tenant.name}`}
-                      onClick={() => setSelected(tenant)}
+                      onClick={() => { setDetailTab("overview"); setSelected(tenant); }}
                     >
                       <span className="platform-workspace-cell">
                         <span className="platform-workspace-avatar">{tenant.name.slice(0, 2).toUpperCase()}</span>
@@ -805,12 +806,43 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
               ))}
             </div>
 
+            <div className="billing-tabs platform-detail-tabs" role="tablist" aria-label="Workspace detail sections">
+              {([
+                ["overview", "Overview"],
+                ["integration", "Integrations"],
+                ...(canManage ? [["billing", "Billing"] as const] : []),
+                ["activity", "Activity"],
+              ] as const).map(([tab, label]) => (
+                <button
+                  type="button"
+                  key={tab}
+                  role="tab"
+                  aria-selected={detailTab === tab}
+                  className={detailTab === tab ? "is-active" : ""}
+                  onClick={() => setDetailTab(tab)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             {detailLoading ? (
               <p className="platform-detail-loading"><LoaderCircle size={15} className="spin" /> Loading operational detail…</p>
             ) : detailError ? (
               <div className="inline-notice" role="alert">Operational detail is unavailable: {detailError}</div>
             ) : detail ? (
               <>
+                {detailTab === "overview" && (
+                  <section className="platform-detail-section">
+                    <h3>Workspace overview</h3>
+                    <div className="platform-detail-kv"><span>Workspace</span><strong>{detail.tenant.name}</strong></div>
+                    <div className="platform-detail-kv"><span>Workspace slug</span><strong>{detail.tenant.slug}</strong></div>
+                    <div className="platform-detail-kv"><span>Created</span><strong>{formatDate(detail.tenant.created_at)}</strong></div>
+                    <div className="platform-detail-kv"><span>Last message activity</span><strong>{relativeTime(detail.counts.last_message_at)}</strong></div>
+                    <div className="platform-detail-kv"><span>WhatsApp status</span><strong>{detail.integration.connected ? "Connected and verified" : detail.integration.verified ? "Verified, disabled" : "Not connected"}</strong></div>
+                  </section>
+                )}
+                {detailTab === "integration" && (
                 <section className="platform-detail-section">
                   <h3>Integration and delivery</h3>
                   <div className="platform-detail-kv">
@@ -848,8 +880,9 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                     <strong>{formatCount(detail.counts.outcome_unknown_30d)}</strong>
                   </div>
                 </section>
+                )}
 
-                {detail.plan && (
+                {detailTab === "billing" && detail.plan && (
                   <section className="platform-detail-section">
                     <h3>Plan and billing</h3>
                     <div className="platform-detail-kv">
@@ -883,6 +916,8 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                   </section>
                 )}
 
+                {detailTab === "activity" && (
+                <>
                 <section className="platform-detail-section">
                   <h3>Recent alerts</h3>
                   {detail.alerts.length === 0 ? (
@@ -909,6 +944,8 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                     </div>
                   ))}
                 </section>
+                </>
+                )}
               </>
             ) : null}
 
