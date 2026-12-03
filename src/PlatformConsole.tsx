@@ -238,9 +238,14 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
       contactPhone: detail.tenant.contact_phone || "",
     });
     setProfileError("");
-    setProfileSuccess("");
     setAdminError("");
   }, [detail]);
+
+  useEffect(() => {
+    setProfileSuccess("");
+    setProfileError("");
+    setAdminError("");
+  }, [selected?.tenant_id]);
 
   const refreshTenantDetail = useCallback(async (tenantId: string) => {
     if (!supabase) throw new Error("Supabase is not configured for this deployment.");
