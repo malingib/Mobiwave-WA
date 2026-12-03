@@ -229,6 +229,9 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
 
   const canManage = role === "owner";
   const auditPageSize = 50;
+  const overviewRequestRef = useRef(0);
+  const healthRequestRef = useRef(0);
+  const auditRequestRef = useRef(0);
 
   useEffect(() => {
     if (!detail) { setProfileDraft(null); return; }
@@ -322,42 +325,46 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
       setLoading(false);
       return;
     }
+    const requestId = ++overviewRequestRef.current;
     setLoading(true);
     setError("");
     try {
       const { data, error: rpcError } = await withTimeout(supabase.rpc("platform_tenant_overview"), "Loading client workspaces");
+      if (requestId !== overviewRequestRef.current) return;
       if (rpcError) {
         setError(rpcError.message);
         return;
       }
       setTenants(Array.isArray(data) ? data as PlatformTenant[] : []);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The platform overview request failed.");
+      if (requestId === overviewRequestRef.current) setError(cause instanceof Error ? cause.message : "The platform overview request failed.");
     } finally {
-      setLoading(false);
+      if (requestId === overviewRequestRef.current) setLoading(false);
     }
   }, []);
 
   const loadHealth = useCallback(async () => {
     if (!supabase) { setHealthError("Supabase is not configured for this deployment."); return; }
+    const requestId = ++healthRequestRef.current;
     setHealthLoading(true);
     setHealthError("");
     try {
       const { data, error: rpcError } = await withTimeout(supabase.rpc("platform_system_health"), "Loading service health");
+      if (requestId !== healthRequestRef.current) return;
       if (rpcError) { setHealthError(rpcError.message); setHealth(null); return; }
       const parsed = asObject<SystemHealth>(data);
       if (!parsed) { setHealthError("Service health returned an unexpected response."); setHealth(null); return; }
       setHealth(parsed);
     } catch (cause) {
-      setHealthError(cause instanceof Error ? cause.message : "The service health request failed.");
-      setHealth(null);
+      if (requestId === healthRequestRef.current) { setHealthError(cause instanceof Error ? cause.message : "The service health request failed."); setHealth(null); }
     } finally {
-      setHealthLoading(false);
+      if (requestId === healthRequestRef.current) setHealthLoading(false);
     }
   }, []);
 
   const loadAudit = useCallback(async (page: number) => {
     if (!supabase) { setAuditError("Supabase is not configured for this deployment."); return; }
+    const requestId = ++auditRequestRef.current;
     setAuditLoading(true);
     setAuditError("");
     try {
@@ -365,15 +372,15 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
         supabase.rpc("platform_billing_audit_log", { p_limit: auditPageSize, p_offset: page * auditPageSize }),
         "Loading the audit log",
       );
+      if (requestId !== auditRequestRef.current) return;
       if (rpcError) { setAuditError(rpcError.message); setAudit(null); return; }
       const parsed = asObject<AuditLog>(data);
       if (!parsed) { setAuditError("The audit log returned an unexpected response."); setAudit(null); return; }
       setAudit(parsed);
     } catch (cause) {
-      setAuditError(cause instanceof Error ? cause.message : "The audit log request failed.");
-      setAudit(null);
+      if (requestId === auditRequestRef.current) { setAuditError(cause instanceof Error ? cause.message : "The audit log request failed."); setAudit(null); }
     } finally {
-      setAuditLoading(false);
+      if (requestId === auditRequestRef.current) setAuditLoading(false);
     }
   }, []);
 
