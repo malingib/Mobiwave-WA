@@ -26,6 +26,14 @@ type Invoice = {
   status: string; notes: string; issued_at: string; paid_minor: number; items: InvoiceItem[]; payments: Payment[];
 };
 type BillingData = { tiers: Tier[]; customers: Customer[]; invoices: Invoice[] };
+type CustomerDraft = {
+  billingName: string;
+  billingEmail: string;
+  billingReference: string;
+  billingAddress: string;
+  notes: string;
+  startsOn: string;
+};
 type TierForm = {
   id?: string; name: string; slug: string; description: string; currency: string;
   monthly: string; setup: string; optionalSetup: string; active: boolean; isPublic: boolean; displayOrder: string;
@@ -75,6 +83,7 @@ export default function PlatformBilling() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [customerTier, setCustomerTier] = useState("");
   const [customerStatus, setCustomerStatus] = useState("");
+  const [customerDraft, setCustomerDraft] = useState<CustomerDraft | null>(null);
   const [tierForm, setTierForm] = useState<TierForm | null>(null);
   const [invoiceCustomer, setInvoiceCustomer] = useState("");
   const [dueOn, setDueOn] = useState("");
@@ -236,22 +245,35 @@ export default function PlatformBilling() {
     if (ok) setTierForm(null);
   };
 
+  const customerDefaults = (item: Customer): CustomerDraft => ({
+    billingName: item.billing_name || item.name || "",
+    billingEmail: item.billing_email || item.registration_email || "",
+    billingReference: item.billing_reference || "",
+    billingAddress: item.billing_address || "",
+    notes: item.notes || "",
+    startsOn: today(),
+  });
+
   const openCustomer = (item: Customer) => {
     setCustomerTier(item.tier_id ?? "");
     setCustomerStatus("");
+    setCustomerDraft(customerDefaults(item));
     setError("");
     setCustomer(item);
   };
 
+  const customerDraftChanged = (item: Customer, draft: CustomerDraft | null) => {
+    if (!draft) return false;
+    const original = customerDefaults(item);
+    return (Object.keys(original) as Array<keyof CustomerDraft>).some((key) => draft[key] !== original[key]);
+  };
+
   const closeCustomerModal = async () => {
-    // Check if there are unsaved changes
-    const hasChanges = customerTier !== (customer?.tier_id ?? "") ||
-      (customerStatus || (customer?.subscription_status ?? "")) !== (customer?.subscription_status ?? "") ||
-      String(document.querySelector<HTMLInputElement>("#billing-name")?.value || "") !== (customer?.billing_name || customer?.name || "") ||
-      String(document.querySelector<HTMLInputElement>("#billing-email")?.value || "") !== (customer?.billing_email || customer?.registration_email || "") ||
-      String(document.querySelector<HTMLInputElement>("#billing-reference")?.value || "") !== (customer?.billing_reference || "") ||
-      String(document.querySelector<HTMLTextAreaElement>("#billing-address")?.value || "") !== (customer?.billing_address || "") ||
-      String(document.querySelector<HTMLTextAreaElement>("#billing-account-notes")?.value || "") !== (customer?.notes || "");
+    const hasChanges = Boolean(customer && (
+      customerTier !== (customer.tier_id ?? "") ||
+      Boolean(customerStatus && customerStatus !== (customer.subscription_status ?? "")) ||
+      customerDraftChanged(customer, customerDraft)
+    ));
 
     if (hasChanges) {
       const confirmed = await confirm({
@@ -263,16 +285,16 @@ export default function PlatformBilling() {
       if (!confirmed) return;
     }
     setCustomer(null);
+    setCustomerDraft(null);
+    setCustomerStatus("");
   };
 
   const saveCustomer = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!customer || busy) return;
-    const form = new FormData(event.currentTarget);
-    
-    // Validate required fields
-    const billingName = String(form.get("billing_name") ?? "").trim();
-    const billingEmail = String(form.get("billing_email") ?? "").trim();
+    if (!customer || !customerDraft || busy) return;
+
+    const billingName = customerDraft.billingName.trim();
+    const billingEmail = customerDraft.billingEmail.trim();
     if (!billingName) {
       setError("Legal/billing name is required.");
       return;
@@ -294,12 +316,14 @@ export default function PlatformBilling() {
     const statusChanged = requestedStatus !== (customer.subscription_status ?? "");
     const billingNameChanged = billingName !== customer.billing_name;
     const billingEmailChanged = billingEmail !== customer.billing_email;
-    const billingReferenceChanged = String(form.get("billing_reference") ?? "") !== (customer.billing_reference ?? "");
-    const billingAddressChanged = String(form.get("billing_address") ?? "") !== (customer.billing_address ?? "");
-    const notesChanged = String(form.get("notes") ?? "") !== (customer.notes ?? "");
+    const originalDraft = customerDefaults(customer);
+    const billingReferenceChanged = customerDraft.billingReference.trim() !== originalDraft.billingReference;
+    const billingAddressChanged = customerDraft.billingAddress.trim() !== originalDraft.billingAddress;
+    const notesChanged = customerDraft.notes.trim() !== originalDraft.notes;
+    const startsOnChanged = customerDraft.startsOn !== originalDraft.startsOn;
     
     if (!tierChanged && !statusChanged && !billingNameChanged && !billingEmailChanged && 
-        !billingReferenceChanged && !billingAddressChanged && !notesChanged) {
+        !billingReferenceChanged && !billingAddressChanged && !notesChanged && !startsOnChanged) {
       setCustomer(null);
       return;
     }
@@ -330,14 +354,18 @@ export default function PlatformBilling() {
       p_tenant_id: customer.tenant_id,
       p_billing_name: billingName,
       p_billing_email: billingEmail,
-      p_billing_reference: String(form.get("billing_reference") ?? ""),
-      p_billing_address: String(form.get("billing_address") ?? ""),
-      p_notes: String(form.get("notes") ?? ""),
+      p_billing_reference: customerDraft.billingReference.trim(),
+      p_billing_address: customerDraft.billingAddress.trim(),
+      p_notes: customerDraft.notes.trim(),
       p_tier_id: status ? (selectedTier || null) : null,
       p_subscription_status: status || null,
-      p_starts_on: String(form.get("starts_on") || today()),
+      p_starts_on: customerDraft.startsOn || today(),
     }, "Client billing account saved.");
-    if (ok) setCustomer(null);
+    if (ok) {
+      setCustomer(null);
+      setCustomerDraft(null);
+      setCustomerStatus("");
+    }
   };
 
   const issueInvoice = async (event: FormEvent<HTMLFormElement>) => {
@@ -569,7 +597,7 @@ export default function PlatformBilling() {
             <input 
               id="billing-name" 
               name="billing_name" 
-              defaultValue={customer.billing_name || customer.name} 
+              value={customerDraft?.billingName ?? ""} onChange={(event) => setCustomerDraft((current) => current ? { ...current, billingName: event.target.value } : current)} 
               maxLength={160} 
               required 
               aria-required="true"
@@ -582,7 +610,7 @@ export default function PlatformBilling() {
               id="billing-email" 
               name="billing_email" 
               type="email" 
-              defaultValue={customer.billing_email || customer.registration_email || ""} 
+              value={customerDraft?.billingEmail ?? ""} onChange={(event) => setCustomerDraft((current) => current ? { ...current, billingEmail: event.target.value } : current)} 
               maxLength={254} 
               required 
               aria-required="true"
@@ -591,12 +619,12 @@ export default function PlatformBilling() {
           </div>
           <div className="field">
             <label htmlFor="billing-reference">Customer / tax reference</label>
-            <input id="billing-reference" name="billing_reference" defaultValue={customer.billing_reference} maxLength={100} />
+            <input id="billing-reference" name="billing_reference" value={customerDraft?.billingReference ?? ""} onChange={(event) => setCustomerDraft((current) => current ? { ...current, billingReference: event.target.value } : current)} maxLength={100} />
             <span className="field-hint">Optional: VAT number, business registration, or other reference.</span>
           </div>
           <div className="field">
             <label htmlFor="billing-address">Billing address</label>
-            <textarea id="billing-address" name="billing_address" defaultValue={customer.billing_address} maxLength={1000} rows={2} />
+            <textarea id="billing-address" name="billing_address" value={customerDraft?.billingAddress ?? ""} onChange={(event) => setCustomerDraft((current) => current ? { ...current, billingAddress: event.target.value } : current)} maxLength={1000} rows={2} />
             <span className="field-hint">Physical address for official correspondence and tax purposes.</span>
           </div>
           
@@ -629,13 +657,13 @@ export default function PlatformBilling() {
                 value={customerStatus}
                 onChange={(event) => setCustomerStatus(event.target.value)}
               >
-                <option value="">Keep current agreement</option>
+                <option value="">Keep current ({customer.subscription_status || "not assigned"})</option>
                 <option value="active" disabled={!customerTier}>Active — administrator override / manual reactivation</option>
                 <option value="suspended" disabled={!customerTier}>Pending payment — suspended until verified</option>
                 <option value="paused">Paused</option>
                 <option value="canceled">Canceled</option>
               </select>
-              <span className="field-hint">
+              <span className="field-hint">Current recorded status: <strong>{customer.subscription_status || "Not assigned"}</strong>. Choose an override only when an operator decision is intended. 
                 {customerStatus === "active" && "Administrator override: the workspace is activated immediately, even if its invoice remains unpaid."}
                 {customerStatus === "suspended" && "Paid-plan access remains suspended until Paystack or an administrator verifies payment and activates the subscription."}
                 {customerStatus === "paused" && "Invoicing paused. Workspace remains accessible."}
@@ -646,50 +674,36 @@ export default function PlatformBilling() {
           
           <div className="field">
             <label htmlFor="billing-start-date">Agreement start date</label>
-            <input id="billing-start-date" name="starts_on" type="date" defaultValue={today()} />
+            <input id="billing-start-date" name="starts_on" type="date" value={customerDraft?.startsOn ?? today()} onChange={(event) => setCustomerDraft((current) => current ? { ...current, startsOn: event.target.value } : current)} />
             <span className="field-hint">First billing period begins on this date.</span>
           </div>
           
           <div className="field">
             <label htmlFor="billing-account-notes">Internal account notes</label>
-            <textarea id="billing-account-notes" name="notes" defaultValue={customer.notes} maxLength={2000} rows={3} />
+            <textarea id="billing-account-notes" name="notes" value={customerDraft?.notes ?? ""} onChange={(event) => setCustomerDraft((current) => current ? { ...current, notes: event.target.value } : current)} maxLength={2000} rows={3} />
             <span className="field-hint">Internal notes only — not visible to the client.</span>
           </div>
           
           {error && <div className="form-error" role="alert">{error}</div>}
           
-          {/* Summary of changes */}
-          {(customerTier !== (customer.tier_id ?? "") || 
-            customerStatus !== (customer.subscription_status ?? "") ||
-            String(document.querySelector<HTMLInputElement>("#billing-name")?.value || "") !== customer.billing_name ||
-            String(document.querySelector<HTMLInputElement>("#billing-email")?.value || "") !== customer.billing_email) && (
+          {(customerTier !== (customer.tier_id ?? "") ||
+            Boolean(customerStatus && customerStatus !== (customer.subscription_status ?? "")) ||
+            customerDraftChanged(customer, customerDraft)) && customerDraft && (
             <div className="billing-changes-summary">
               <h3>Summary of changes</h3>
               <ul>
                 {customerTier !== (customer.tier_id ?? "") && (
-                  <li>
-                    <strong>Plan:</strong> {customerTier ? data.tiers.find(t => t.id === customerTier)?.name || "Custom tier" : "No tier"}
-                    {customer.tier_id && ` (was: ${customer.tier_name || "No tier"})`}
-                  </li>
+                  <li><strong>Plan:</strong> {customerTier ? data.tiers.find((tier) => tier.id === customerTier)?.name || "Custom tier" : "No tier"}{customer.tier_id && ` (was: ${customer.tier_name || "No tier"})`}</li>
                 )}
-                {customerStatus !== (customer.subscription_status ?? "") && (
-                  <li>
-                    <strong>Status:</strong> {customerStatus || "Unchanged"}
-                    {customer.subscription_status && ` (was: ${customer.subscription_status})`}
-                  </li>
+                {customerStatus && customerStatus !== (customer.subscription_status ?? "") && (
+                  <li><strong>Agreement status:</strong> {customerStatus} (was: {customer.subscription_status || "not assigned"})</li>
                 )}
-                {String(document.querySelector<HTMLInputElement>("#billing-name")?.value || "") !== customer.billing_name && (
-                  <li>
-                    <strong>Name:</strong> {String(document.querySelector<HTMLInputElement>("#billing-name")?.value || "")}
-                    {customer.billing_name && ` (was: ${customer.billing_name})`}
-                  </li>
-                )}
-                {String(document.querySelector<HTMLInputElement>("#billing-email")?.value || "") !== customer.billing_email && (
-                  <li>
-                    <strong>Email:</strong> {String(document.querySelector<HTMLInputElement>("#billing-email")?.value || "")}
-                    {customer.billing_email && ` (was: ${customer.billing_email})`}
-                  </li>
-                )}
+                {customerDraft.billingName !== customerDefaults(customer).billingName && <li><strong>Billing name:</strong> {customerDraft.billingName || "Empty"}</li>}
+                {customerDraft.billingEmail !== customerDefaults(customer).billingEmail && <li><strong>Billing email:</strong> {customerDraft.billingEmail || "Empty"}</li>}
+                {customerDraft.billingReference !== customerDefaults(customer).billingReference && <li><strong>Customer reference:</strong> {customerDraft.billingReference || "Cleared"}</li>}
+                {customerDraft.billingAddress !== customerDefaults(customer).billingAddress && <li><strong>Billing address:</strong> Updated</li>}
+                {customerDraft.notes !== customerDefaults(customer).notes && <li><strong>Internal notes:</strong> Updated</li>}
+                {customerDraft.startsOn !== customerDefaults(customer).startsOn && <li><strong>Agreement start date:</strong> {customerDraft.startsOn}</li>}
               </ul>
             </div>
           )}
