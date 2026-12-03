@@ -40,7 +40,7 @@ values
  '{"inbox":true,"contacts":true,"templates":true,"campaigns":true,"api":true,"webhooks":true,"ai":false,"automations":false}',2,20000),
 ('Business','business','Advanced customer operations with AI and automation.','KES',800000,0,500000,true,true,30,true,
  array['5 users','AI assistant and automations included'],
- '{"inbox":true,"contacts":true,"templates":true,"campaigns":true,"api":true,"webhooks":true,"ai":true,"automations":true}',5,100000),
+ '{"inbox":true,"contacts":true,"templates":true,"campaigns":true,"api":true,"webhooks":true,"ai":true,"automations":true}',5,50000),
 ('Enterprise','enterprise','Full platform access for larger teams and custom requirements.','KES',2000000,3000000,0,true,true,40,false,
  array['Unlimited users','Advanced AI, automations and priority support'],
  '{"inbox":true,"contacts":true,"templates":true,"campaigns":true,"api":true,"webhooks":true,"ai":true,"automations":true}',0,0)
