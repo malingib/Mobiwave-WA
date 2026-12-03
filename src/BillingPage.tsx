@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CalendarClock, CreditCard, MessageSquare, Wallet } from 'lucide-react';
 import { supabase as supabaseClient } from './lib/supabase';
 import { MarketingChrome } from './components/MarketingChrome';
@@ -54,8 +54,12 @@ const BillingPage: React.FC<BillingPageProps> = ({ tenantId }) => {
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [checkoutInvoiceId, setCheckoutInvoiceId] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const checkoutRequestId = useRef(0);
 
   useEffect(() => {
+    checkoutRequestId.current += 1;
+    setCheckoutInvoiceId(null);
+    setCheckoutError(null);
     let cancelled = false;
     const load = async () => {
       if (!tenantId) { setTenant(null); setInvoices([]); setAccount(null); setLoading(false); return; }
@@ -96,6 +100,8 @@ const BillingPage: React.FC<BillingPageProps> = ({ tenantId }) => {
   }, [tenantId]);
 
   const startCheckout = async (invoice: Invoice) => {
+    const requestId = ++checkoutRequestId.current;
+    const requestedTenantId = tenantId;
     setCheckoutInvoiceId(invoice.id);
     setCheckoutError(null);
     try {
@@ -103,11 +109,13 @@ const BillingPage: React.FC<BillingPageProps> = ({ tenantId }) => {
         body: { invoice_id: invoice.id },
       });
       if (invokeError) throw invokeError;
+      if (requestId !== checkoutRequestId.current || requestedTenantId !== tenantId) return;
       if (!data?.authorization_url || typeof data.authorization_url !== 'string') {
         throw new Error(data?.error || 'Paystack did not return a checkout link.');
       }
       window.location.assign(data.authorization_url);
     } catch (err) {
+      if (requestId !== checkoutRequestId.current || requestedTenantId !== tenantId) return;
       setCheckoutError(err instanceof Error ? err.message : 'Could not start payment checkout.');
       setCheckoutInvoiceId(null);
     }
