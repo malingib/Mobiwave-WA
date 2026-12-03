@@ -2204,7 +2204,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
                 aria-disabled={!available}
                 title={!available ? (tenantPlanError ? "Plan access could not be verified. Refresh the dashboard to retry." : `${item.label} is not included in this active tier`) : desktopNavCollapsed ? item.label : undefined}
                 onClick={() => {
-                  if (!available) { setNotice(`${item.label} is not included in this workspace’s active tier.`); return; }
+                  if (!available) { setNotice(tenantPlanError ? "We could not verify this workspace’s subscription access. Refresh the dashboard and try again." : `${item.label} is not included in this workspace’s active tier.`); return; }
                   goTo(item.label);
                 }}
               >
