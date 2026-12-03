@@ -74,6 +74,8 @@ jobs:
         run: deno test supabase/functions/_shared/campaign-worker-policy_test.ts
       - name: Test campaign quota pause and completion policy
         run: deno test supabase/functions/_shared/campaign-launch-policy_test.ts
+      - name: Test campaign delivery status progression
+        run: deno test supabase/functions/_shared/campaign-recipient-status_test.ts
       - name: Test tenant-bound Meta media upload authorization
         run: deno test --allow-env supabase/functions/_shared/media-upload-token_test.ts
       - name: Install PostgreSQL client
