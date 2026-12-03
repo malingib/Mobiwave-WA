@@ -2004,7 +2004,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
       <a className="auth-back-home" href="/" aria-label="Back to MobiWave WA home"><ArrowLeft size={15}/> Back to website</a>
       <div className="auth-layout">
         <section className="auth-story">
-          <a className="auth-story-brand" href="/" aria-label="MobiWave WA home"><img src="/branding/mw-logo.svg" alt="MobiWave" /></a>
+          <a className="auth-story-brand" href="/" aria-label="MobiWave WA home"><img src="/branding/mobiwave-wa-lockup.svg" alt="MobiWave WA" /></a>
           <div className="auth-story-content">
             <h1>Better conversations.<br/><em>Stronger relationships.</em></h1>
             <p>Manage customer conversations from one official WhatsApp number, organize contacts and send approved-template campaigns.</p>
