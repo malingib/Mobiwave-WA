@@ -550,14 +550,14 @@ test("adding an existing teammate submits the email and role selected in its dia
       invitationPayload = payload;
       return json(route, { ok: true, invited: false });
     }
-    return json(route, { members: [{ user_id: user.id, role: "admin", name: "E2E Agent", email: user.email }], member_count: 1 });
+    return json(route, { members: [{ user_id: user.id, role: "agent", name: "E2E Agent", email: user.email }], member_count: 1 });
   });
 
   await signIn(page);
   await openView(page, "Team");
   await page.getByRole("button", { name: "Add member" }).click();
   await page.getByPlaceholder("teammate@company.co.ke").fill("newperson@example.com");
-  await page.getByRole("combobox").last().selectOption("admin");
+  await page.getByRole("combobox").last().selectOption("editor");
   await page.getByRole("button", { name: "Add member", exact: true }).last().click();
 
   await expect.poll(() => invitationPayload).not.toBeNull();
