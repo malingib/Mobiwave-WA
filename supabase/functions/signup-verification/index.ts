@@ -8,11 +8,46 @@ const corsHeaders = {
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 }
+class RequestBodyTooLargeError extends Error {}
+
 async function readRequestJson(request: Request, maxBytes: number): Promise<any> {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > maxBytes) throw new Error("Request body exceeds the allowed size.");
+  const declaredLength = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    throw new RequestBodyTooLargeError("Request body exceeds the allowed size.");
+  }
+  if (!request.body) throw new Error("Request body is required.");
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new RequestBodyTooLargeError("Request body exceeds the allowed size.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  const raw = new TextDecoder().decode(bytes);
   if (!raw.trim()) throw new Error("Request body is required.");
-  return JSON.parse(raw);
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error("Request body must contain valid JSON.");
+  }
 }
 async function requireUser(request: Request): Promise<{ userId: string; admin: ReturnType<typeof createClient<any>> }> {
   const authorization = request.headers.get("Authorization");
@@ -248,6 +283,10 @@ Deno.serve(async (request) => {
     if (!tenant?.tenant_id) return jsonError("Signup details were not found or have expired.", 404);
     return json({ ok: true, tenant: { id: tenant.tenant_id, name: tenant.tenant_name, slug: tenant.tenant_slug } });
   } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) return jsonError("Request body exceeds the 16 KiB limit.", 413);
+    if (error instanceof Error && /request body (is required|must contain valid json)/i.test(error.message)) {
+      return jsonError(error.message, 400);
+    }
     console.error("Signup verification failed:", error instanceof Error ? error.message : "unknown error");
     return jsonError("Signup verification could not be completed. Try again shortly.", 500);
   }
