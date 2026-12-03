@@ -41,10 +41,9 @@ Deno.serve(async (request) => {
     }
 
     const token = await decryptToken(integration.encrypted_access_token);
-    const accountFields = [
-      "id", "name", "currency", "primary_funding_id",
-      "marketing_messages_lite_api_status", "marketing_messages_onboarding_status",
-    ].join(",");
+    // Keep the core lookup compatible with Graph versions that predate the
+    // optional Marketing Messages Lite account-status fields.
+    const accountFields = ["id", "name", "currency", "primary_funding_id"].join(",");
     const accountUrl = "https://graph.facebook.com/" + GRAPH_VERSION + "/" +
       encodeURIComponent(integration.waba_id) + "?fields=" + encodeURIComponent(accountFields);
     const accountResult = await graphGet(accountUrl, token);
@@ -60,16 +59,21 @@ Deno.serve(async (request) => {
       }, accountResult.status === 403 ? 403 : 502);
     }
 
-    const paymentUrl = "https://graph.facebook.com/" + GRAPH_VERSION + "/" +
-      encodeURIComponent(integration.waba_id) + "/payment_configurations";
-    const paymentResult = await graphGet(paymentUrl, token);
+    const accountId = encodeURIComponent(integration.waba_id);
+    const paymentUrl = "https://graph.facebook.com/" + GRAPH_VERSION + "/" + accountId + "/payment_configurations";
+    const optionalStatusUrl = "https://graph.facebook.com/" + GRAPH_VERSION + "/" + accountId +
+      "?fields=marketing_messages_lite_api_status,marketing_messages_onboarding_status";
+    const [paymentResult, optionalStatusResult] = await Promise.all([
+      graphGet(paymentUrl, token),
+      graphGet(optionalStatusUrl, token),
+    ]);
     const configurations = Array.isArray(paymentResult.body.data) ? paymentResult.body.data : null;
     const account = accountResult.body;
     const fundingReference = account.primary_funding_id;
-    const liteStatus = typeof account.marketing_messages_lite_api_status === "string"
-      ? account.marketing_messages_lite_api_status : null;
-    const onboardingStatus = typeof account.marketing_messages_onboarding_status === "string"
-      ? account.marketing_messages_onboarding_status : null;
+    const liteStatus = typeof optionalStatusResult.body.marketing_messages_lite_api_status === "string"
+      ? optionalStatusResult.body.marketing_messages_lite_api_status : null;
+    const onboardingStatus = typeof optionalStatusResult.body.marketing_messages_onboarding_status === "string"
+      ? optionalStatusResult.body.marketing_messages_onboarding_status : null;
 
     return json({
       ok: true,
