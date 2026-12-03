@@ -1,0 +1,18 @@
+{
+  "name": "MobiWave WA",
+  "short_name": "MobiWave WA",
+  "description": "MobiWave WA business messaging workspace",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#08A99D",
+  "icons": [
+    {
+      "src": "/branding/mobiwave-wa-symbol.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
