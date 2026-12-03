@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Code2, Megaphone, MessageSquare, Send } from 'lucide-react';
 import { supabase as supabaseClient } from './lib/supabase';
 import { MarketingChrome } from './components/MarketingChrome';
@@ -36,24 +36,27 @@ const UsagePage: React.FC<UsagePageProps> = ({ tenantId }) => {
   const [metaAllowance, setMetaAllowance] = useState<MetaAllowance | null>(null);
   const [selectedPeriod, setSelectedPeriod] = useState('30d');
   const [showDetails, setShowDetails] = useState(false);
+  const usageRequestId = useRef(0);
 
   useEffect(() => {
-    if (tenantId) void fetchUsageData();
+    const requestId = ++usageRequestId.current;
+    if (tenantId) void fetchUsageData(requestId, selectedPeriod, tenantId);
     else {
       setLoading(false);
       setError('');
       setUsageStats([]);
       setMetaAllowance(null);
     }
+    return () => { if (usageRequestId.current === requestId) usageRequestId.current += 1; };
   }, [selectedPeriod, tenantId]);
 
-  const fetchUsageData = async () => {
+  const fetchUsageData = async (requestId: number, period: string, requestedTenantId: string) => {
     setLoading(true);
     setError('');
     try {
-      if (!tenantId) throw new Error('Select a business account to view usage.');
+      if (!requestedTenantId) throw new Error('Select a business account to view usage.');
 
-      const days = selectedPeriod === '7d' ? 7 : selectedPeriod === '30d' ? 30 : selectedPeriod === '90d' ? 90 : 365;
+      const days = period === '7d' ? 7 : period === '30d' ? 30 : period === '90d' ? 90 : 365;
       const since = new Date(Date.now() - days * 86400000).toISOString();
 
       // Messages are counted from the message ledger. usage_events also contains
@@ -67,24 +70,25 @@ const UsagePage: React.FC<UsagePageProps> = ({ tenantId }) => {
         allowanceResult,
       ] = await Promise.all([
         supabase.from('messages').select('id', { count: 'exact', head: true })
-          .eq('tenant_id', tenantId).eq('direction', 'outbound').gte('created_at', since),
+          .eq('tenant_id', requestedTenantId).eq('direction', 'outbound').gte('created_at', since),
         supabase.from('messages').select('id', { count: 'exact', head: true })
-          .eq('tenant_id', tenantId).eq('direction', 'inbound').gte('created_at', since),
+          .eq('tenant_id', requestedTenantId).eq('direction', 'inbound').gte('created_at', since),
         supabase.from('usage_events').select('id', { count: 'exact', head: true })
-          .eq('tenant_id', tenantId).eq('event_type', 'api_request').gte('occurred_at', since),
+          .eq('tenant_id', requestedTenantId).eq('event_type', 'api_request').gte('occurred_at', since),
         supabase.from('campaigns').select('id', { count: 'exact', head: true })
-          .eq('tenant_id', tenantId).not('started_at', 'is', null).gte('started_at', since),
+          .eq('tenant_id', requestedTenantId).not('started_at', 'is', null).gte('started_at', since),
         supabase.from('wa_templates').select('id', { count: 'exact', head: true })
-          .eq('tenant_id', tenantId).gte('created_at', since),
+          .eq('tenant_id', requestedTenantId).gte('created_at', since),
         supabase.rpc('tenant_meta_allowance', { p_tenant_id: tenantId }),
       ]);
 
+      if (requestId !== usageRequestId.current) return;
       const queryError = sentResult.error || receivedResult.error || apiRequestsResult.error
         || campaignsResult.error || templatesResult.error || allowanceResult.error;
       if (queryError) throw queryError;
 
       setUsageStats([{
-        id: tenantId,
+        id: requestedTenantId,
         period_start: since,
         period_end: new Date().toISOString(),
         messages_sent: sentResult.count ?? 0,
@@ -95,12 +99,13 @@ const UsagePage: React.FC<UsagePageProps> = ({ tenantId }) => {
       }]);
       setMetaAllowance((allowanceResult.data as MetaAllowance | null) ?? null);
     } catch (cause) {
+      if (requestId !== usageRequestId.current) return;
       console.error('Error fetching usage data:', cause);
       setUsageStats([]);
       setMetaAllowance(null);
       setError(cause instanceof Error ? cause.message : 'Usage data could not be loaded. Please refresh and try again.');
     } finally {
-      setLoading(false);
+      if (requestId === usageRequestId.current) setLoading(false);
     }
   };
 
