@@ -7,22 +7,14 @@ export function Brand({ compact = false, iconOnly = false, tone = "onLight" }: {
   const isDark = tone === "onDark";
   return (
     <div className="flex items-center gap-2.5">
-      <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-brand-600 text-white shadow-brand">
-        <MessageCircle size={18} strokeWidth={2.5} />
-      </div>
+      <img src="/branding/mobiwave-wa-symbol.svg" alt="" aria-hidden="true" className="h-9 w-9 shrink-0 rounded-[10px] object-cover" />
       {!iconOnly && (
         <div className="leading-none">
-          <strong className={"font-display text-[15.5px] font-bold tracking-tight " + (isDark ? "text-white" : "text-text")}>
+          <strong className={"font-display text-[15.5px] font-bold tracking-tight " + (isDark ? "text-white" : "text-[#0B2345]")}>
             MobiWave
-            <span className={"ml-1 font-sans text-[11px] font-bold tracking-normal " + (isDark ? "text-brand-200" : "text-brand-600")}>
-              WA
-            </span>
+            <span className={"ml-1 font-sans text-[11px] font-bold tracking-normal " + (isDark ? "text-[#55D1C2]" : "text-[#08A99D]")}>WA</span>
           </strong>
-          {!compact && (
-            <span className="mt-1 block text-[8px] font-semibold tracking-[0.16em] text-text-faint">
-              WHATSAPP PLATFORM
-            </span>
-          )}
+          {!compact && <span className={"mt-1 block text-[8px] font-semibold tracking-[0.16em] " + (isDark ? "text-white/60" : "text-text-faint")}>WHATSAPP PLATFORM</span>}
         </div>
       )}
     </div>
