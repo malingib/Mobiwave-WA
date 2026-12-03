@@ -232,6 +232,8 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
   const overviewRequestRef = useRef(0);
   const healthRequestRef = useRef(0);
   const auditRequestRef = useRef(0);
+  const profileMutationRequestRef = useRef(0);
+  const adminMutationRequestRef = useRef(0);
 
   useEffect(() => {
     if (!detail) { setProfileDraft(null); return; }
@@ -248,6 +250,12 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
   }, [detail]);
 
   useEffect(() => {
+    // A mutation started for the previous workspace must not keep the new
+    // workspace's controls busy or clear a newer mutation's busy state.
+    profileMutationRequestRef.current += 1;
+    adminMutationRequestRef.current += 1;
+    setProfileSaving(false);
+    setAdminSaving(false);
     setProfileSuccess("");
     setProfileError("");
     setAdminError("");
@@ -269,6 +277,8 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
   const saveTenantProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canManage || !selected || !profileDraft || !supabase || profileSaving) return;
+    const tenantId = selected.tenant_id;
+    const requestId = ++profileMutationRequestRef.current;
     setProfileSaving(true);
     setProfileError("");
     setProfileSuccess("");
@@ -283,7 +293,6 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
         p_contact_phone: profileDraft.contactPhone.trim() || null,
       }), "Saving tenant profile");
       if (saveError) throw saveError;
-      const tenantId = selected.tenant_id;
       const refreshed = await refreshTenantDetail(tenantId);
       if (selectedTenantIdRef.current !== tenantId) return;
       setSelected((current) => current?.tenant_id === tenantId ? { ...current, name: refreshed.tenant.name } : current);
@@ -292,7 +301,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
     } catch (cause) {
       if (selectedTenantIdRef.current === selected.tenant_id) setProfileError(cause instanceof Error ? cause.message : "The tenant profile could not be saved.");
     } finally {
-      setProfileSaving(false);
+      if (requestId === profileMutationRequestRef.current && selectedTenantIdRef.current === tenantId) setProfileSaving(false);
     }
   };
 
@@ -303,19 +312,21 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
       ? (flag === "demo" ? "Confirm marking this workspace as a demo account?" : "Confirm exempting this workspace from MobiWave subscription billing?")
       : "Confirm removing this workspace's " + action + "?";
     if (!window.confirm(confirmation)) return;
+    const tenantId = selected.tenant_id;
+    const requestId = ++adminMutationRequestRef.current;
     setAdminSaving(true);
     setAdminError("");
     try {
       const result = flag === "demo"
-        ? await withTimeout(supabase.rpc("platform_set_tenant_demo", { p_tenant_id: selected.tenant_id, p_is_demo: nextValue }), "Updating demo designation")
-        : await withTimeout(supabase.rpc("platform_set_billing_exemption", { p_tenant_id: selected.tenant_id, p_exempt: nextValue }), "Updating billing exemption");
+        ? await withTimeout(supabase.rpc("platform_set_tenant_demo", { p_tenant_id: tenantId, p_is_demo: nextValue }), "Updating demo designation")
+        : await withTimeout(supabase.rpc("platform_set_billing_exemption", { p_tenant_id: tenantId, p_exempt: nextValue }), "Updating billing exemption");
       if (result.error) throw result.error;
-      await refreshTenantDetail(selected.tenant_id);
-      if (selectedTenantIdRef.current === selected.tenant_id) void load();
+      await refreshTenantDetail(tenantId);
+      if (selectedTenantIdRef.current === tenantId) void load();
     } catch (cause) {
-      if (selectedTenantIdRef.current === selected.tenant_id) setAdminError(cause instanceof Error ? cause.message : "The " + action + " could not be updated.");
+      if (selectedTenantIdRef.current === tenantId) setAdminError(cause instanceof Error ? cause.message : "The " + action + " could not be updated.");
     } finally {
-      setAdminSaving(false);
+      if (requestId === adminMutationRequestRef.current && selectedTenantIdRef.current === tenantId) setAdminSaving(false);
     }
   };
 
