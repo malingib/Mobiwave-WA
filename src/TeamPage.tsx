@@ -34,7 +34,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
   const [showRoleModal, setShowRoleModal] = useState(false);
   const [showRemoveModal, setShowRemoveModal] = useState(false);
   const [newMemberEmail, setNewMemberEmail] = useState('');
-  const [newMemberRole, setNewMemberRole] = useState<'admin' | 'editor'>('editor');
+  const [newMemberRole, setNewMemberRole] = useState<'admin' | 'editor' | 'viewer'>('editor');
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<'admin' | 'editor'>('editor');
   const [processing, setProcessing] = useState(false);
@@ -112,7 +112,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
     setProcessing(true); setMessage(null);
     try {
       const { data, error } = await supabase.functions.invoke('team-members', {
-        body: { action: 'invite', tenant_id: requestedTenantId, email, role: role === 'admin' ? 'admin' : 'agent', redirect_origin: window.location.origin }
+        body: { action: 'invite', tenant_id: requestedTenantId, email, role: role === 'admin' ? 'admin' : role === 'viewer' ? 'viewer' : 'agent', redirect_origin: window.location.origin }
       });
       if (requestId !== mutationRequestId.current || requestedTenantId !== tenantId) return;
       if (error) throw error;
@@ -137,7 +137,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
     setMessage(null);
     try {
       const { data, error } = await supabase.functions.invoke('team-members', {
-        body: { action: 'update_role', tenant_id: requestedTenantId, user_id: selectedMember.user_id, role: newMemberRole === 'admin' ? 'admin' : 'agent' },
+        body: { action: 'update_role', tenant_id: requestedTenantId, user_id: selectedMember.user_id, role: newMemberRole === 'admin' ? 'admin' : newMemberRole === 'viewer' ? 'viewer' : 'agent' },
       });
       if (requestId !== mutationRequestId.current || requestedTenantId !== tenantId) return;
       if (error) throw error;
@@ -299,7 +299,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
                       <button type="button" className="secondary-button compact"
                         disabled={member.role === 'owner' || (actorRole !== 'owner' && member.role === 'admin')}
                         title={member.role === 'owner' ? 'The workspace owner role is protected.' : actorRole !== 'owner' && member.role === 'admin' ? 'Only the workspace owner can change another administrator.' : undefined}
-                        onClick={() => { setSelectedMember(member); setNewMemberRole(member.role === 'admin' ? 'admin' : 'editor'); setShowRoleModal(true); }}>
+                        onClick={() => { setSelectedMember(member); setNewMemberRole(member.role === 'admin' ? 'admin' : member.role === 'viewer' ? 'viewer' : 'editor'); setShowRoleModal(true); }}>
                         Edit role
                       </button>
                       <button type="button" className="secondary-button compact btn-danger"
@@ -361,9 +361,10 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
               </div>
               <div className="field">
                 <label>Role</label>
-                <select value={newMemberRole} onChange={(e) => setNewMemberRole(e.target.value as 'admin' | 'editor')}>
+                <select value={newMemberRole} onChange={(e) => setNewMemberRole(e.target.value as 'admin' | 'editor' | 'viewer')}>
                   <option value="admin" disabled={actorRole !== "owner"}>Admin</option>
                   <option value="editor">Editor</option>
+                  <option value="viewer">Viewer</option>
                 </select>
               </div>
             </div>
