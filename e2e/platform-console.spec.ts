@@ -285,7 +285,7 @@ test("client dashboard locks tier-restricted navigation when plan lookup fails",
   });
   await signInToClientWorkspace(page);
 
-  const campaigns = page.getByRole("button", { name: "Campaigns" });
+  const campaigns = page.locator("#primary-navigation").getByRole("button", { name: "Campaigns" });
   await expect(campaigns).toHaveAttribute("aria-disabled", "true");
   await expect(campaigns).toHaveAttribute("title", /not included in this active tier/i);
 });
