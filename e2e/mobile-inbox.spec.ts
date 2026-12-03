@@ -519,9 +519,9 @@ test("late campaign counts cannot replace the campaign currently selected", asyn
     if (campaignFilter.includes("campaign-a")) {
       firstCampaignStarted();
       await firstCampaignGate;
-      return route.fulfill({ status: 200, headers: { "content-type": "application/json", "content-range": "0-0/11" }, body: "[]" });
+      return route.fulfill({ status: 200, headers: { "content-type": "application/json", "content-range": "0-0/11", "access-control-expose-headers": "content-range" }, body: "[]" });
     }
-    return route.fulfill({ status: 200, headers: { "content-type": "application/json", "content-range": "0-0/22" }, body: "[]" });
+    return route.fulfill({ status: 200, headers: { "content-type": "application/json", "content-range": "0-0/22", "access-control-expose-headers": "content-range" }, body: "[]" });
   });
 
   await signIn(page);
