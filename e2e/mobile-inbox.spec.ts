@@ -464,3 +464,37 @@ test("workspace alerts show provider failure details and support acknowledgement
   await page.getByRole("button", { name: "Mark read" }).click();
   await expect(page.getByText("0 unread alerts")).toBeVisible();
 });
+
+test("restored tier-enabled inbox waits for plan verification without redirecting", async ({ page }, testInfo) => {
+  test.skip(!testInfo.project.name.includes("mobile"), "Deep-link restoration is covered in the mobile project.");
+  await signIn(page);
+  await openView(page, "Inbox");
+  await page.locator(".conversation-item").filter({ hasText: "Amina Customer" }).click({ timeout: 7000 });
+
+  let releasePlan!: () => void;
+  const planGate = new Promise<void>((resolve) => { releasePlan = resolve; });
+  let planRequestStarted!: () => void;
+  const planStarted = new Promise<void>((resolve) => { planRequestStarted = resolve; });
+  await page.route("**/rest/v1/rpc/platform_tenant_plan", async (route) => {
+    planRequestStarted();
+    await planGate;
+    return json(route, {
+      state: "active", subscription_status: "active", can_send: true,
+      currency: "KES", monthly_price_minor: 400000, monthly_messages_used: 125,
+      tier: {
+        id: "e2e-tier-1", name: "E2E Pro", description: "E2E subscription",
+        feature_highlights: [], feature_flags: {
+          inbox: true, contacts: true, templates: true, campaigns: true, api: true, webhooks: true
+        }, max_team_members: 10, monthly_message_limit: 0
+      }
+    });
+  });
+
+  await page.reload();
+  await planStarted;
+  await expect(page).toHaveURL(/\/dashboard\/inbox$/);
+  await expect(page.locator("#primary-navigation").getByRole("button", { name: "Inbox" })).toHaveAttribute("aria-disabled", "true");
+  releasePlan();
+  await expect(page.locator('textarea[aria-label="Message reply"]')).toBeVisible({ timeout: 10000 });
+  await expect(page).toHaveURL(/\/dashboard\/inbox$/);
+});
