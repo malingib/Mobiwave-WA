@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-migration="supabase/migrations/20261203120000_fix_tenant_usage_series_day_clamp.sql"
+migration="supabase/migrations/20261203081702_fix_tenant_usage_series_day_clamp.sql"
 expected="days integer := least(greatest(coalesce(p_days, 30), 1), 365);"
 
 if ! grep -Fq "$expected" "$migration"; then
