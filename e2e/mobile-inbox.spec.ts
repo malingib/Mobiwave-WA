@@ -569,3 +569,44 @@ test("adding an existing teammate submits the email and role selected in its dia
   });
   await expect(page.getByText("Teammate added successfully")).toBeVisible();
 });
+
+test("workspace owner can update and remove a member while pending invitations remain visible", async ({ page }) => {
+  const actions: Array<Record<string, unknown>> = [];
+  let currentRole = "agent";
+  let removed = false;
+  await mockBackend(page, "owner");
+  await page.route("**/functions/v1/team-members", async (route) => {
+    if (route.request().method() === "OPTIONS") return json(route, {});
+    const payload = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
+    actions.push(payload);
+    if (payload.action === "update_role") {
+      currentRole = String(payload.role);
+      return json(route, { ok: true, member: { user_id: "e2e-agent-2", role: currentRole } });
+    }
+    if (payload.action === "remove") {
+      removed = true;
+      return json(route, { ok: true, user_id: "e2e-agent-2" });
+    }
+    return json(route, {
+      members: removed ? [] : [{ user_id: "e2e-agent-2", role: currentRole, name: "Second Agent", email: "second@example.com", created_at: "2026-11-01T10:00:00.000Z" }],
+      pending_invitations: [{ id: "e2e-pending-1", email: "pending@example.com", role: "agent", created_at: "2026-11-02T10:00:00.000Z" }],
+      member_count: removed ? 2 : 3,
+    });
+  });
+
+  await signIn(page);
+  await openView(page, "Team");
+  await expect(page.getByText("pending@example.com")).toBeVisible();
+  const memberRow = page.locator(".team-row").filter({ hasText: "second@example.com" });
+  await memberRow.getByRole("button", { name: "Edit role" }).click();
+  await page.getByRole("combobox").last().selectOption("admin");
+  await page.getByRole("button", { name: "Update role" }).click();
+  await expect.poll(() => actions.some((action) => action.action === "update_role" && action.role === "admin")).toBe(true);
+
+  const updatedRow = page.locator(".team-row").filter({ hasText: "second@example.com" });
+  await updatedRow.getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("button", { name: "Remove member" }).click();
+  await expect.poll(() => actions.some((action) => action.action === "remove" && action.user_id === "e2e-agent-2")).toBe(true);
+  await expect(page.getByText("pending@example.com")).toBeVisible();
+  await expect(page.getByText("Team member access has been removed.")).toBeVisible();
+});
