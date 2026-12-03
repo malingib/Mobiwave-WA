@@ -565,7 +565,7 @@ test("adding an existing teammate submits the email and role selected in its dia
     action: "invite",
     tenant_id: "e2e-tenant-1",
     email: "newperson@example.com",
-    role: "admin",
+    role: "agent",
   });
   await expect(page.getByText("Teammate added successfully")).toBeVisible();
 });
@@ -605,7 +605,7 @@ test("workspace owner can update and remove a member while pending invitations r
 
   const updatedRow = page.locator(".team-row").filter({ hasText: "second@example.com" });
   await updatedRow.getByRole("button", { name: "Remove" }).click();
-  await page.getByRole("button", { name: "Remove member" }).click();
+  await page.getByRole("button", { name: "Remove member", exact: true }).click();
   await expect.poll(() => actions.some((action) => action.action === "remove" && action.user_id === "e2e-agent-2")).toBe(true);
   await expect(page.getByText("pending@example.com")).toBeVisible();
   await expect(page.getByText("Team member access has been removed.")).toBeVisible();
