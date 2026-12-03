@@ -424,6 +424,7 @@ export default function App() {
   const [tenantError, setTenantError] = useState("");
   const [tenantPlan, setTenantPlan] = useState<TenantPlan | null>(null);
   const [tenantPlanLoading, setTenantPlanLoading] = useState(false);
+  const [tenantPlanError, setTenantPlanError] = useState("");
   const [metaAllowance, setMetaAllowance] = useState<MetaAllowance | null>(null);
   const [platformRole, setPlatformRole] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -833,6 +834,7 @@ export default function App() {
     writeWorkspaceUiState({ tenantId, selectedConversation: "", statusFilter: "open", assigneeFilter: "all", contactPage: 0 });
     setNotice("");
     setTenantPlan(null);
+    setTenantPlanError("");
     setTenantPlanLoading(true);
     setMetaAllowance(null);
     setContacts([]); setContactsLoading(false); setTotalContacts(0); setContactPage(0); setContactHasMore(false);
@@ -851,15 +853,24 @@ export default function App() {
   }, [tenantId]);
   useEffect(() => {
     let current = true;
-    if (!supabase || !tenantId) { setTenantPlan(null); return; }
+    if (!tenantId) { setTenantPlan(null); setTenantPlanError(""); setTenantPlanLoading(false); return; }
+    if (!supabase) { setTenantPlan(null); setTenantPlanError("Subscription access could not be verified."); setTenantPlanLoading(false); return; }
     setTenantPlanLoading(true);
+    setTenantPlanError("");
     withTimeout(supabase.rpc("platform_tenant_plan", { p_tenant_id: tenantId }), "Loading plan")
       .then(({ data, error }: { data?: any; error?: any }) => {
         if (!current) return;
         setTenantPlan(error ? null : data as TenantPlan);
+        setTenantPlanError(error ? "Subscription access could not be verified. Refresh and try again." : "");
         setTenantPlanLoading(false);
       })
-      .catch(() => { if (current) { setTenantPlan(null); setTenantPlanLoading(false); } });
+      .catch((cause) => {
+        if (current) {
+          setTenantPlan(null);
+          setTenantPlanError(cause instanceof Error ? cause.message : "Subscription access could not be verified. Refresh and try again.");
+          setTenantPlanLoading(false);
+        }
+      });
     return () => { current = false; };
   }, [tenantId]);
   useEffect(() => {
@@ -895,9 +906,9 @@ export default function App() {
     const feature = viewTierFeature[view];
     if (feature && !tierFeatureAvailable(feature)) {
       navigate("/dashboard");
-      setNotice("That capability is not included in this workspace’s active tier.");
+      setNotice(tenantPlanError ? "We could not verify this workspace’s subscription access. Refresh the dashboard and try again." : "That capability is not included in this workspace’s active tier.");
     }
-  }, [view, tenantLoading, tenantPlanLoading, tierFeatureAvailable, navigate]);
+  }, [view, tenantLoading, tenantPlanLoading, tenantPlanError, tierFeatureAvailable, navigate]);
   const loadContacts = useCallback(async () => {
     const requestId = ++contactsRequestId.current;
     if (!supabase || !tenantId) { setContacts([]); setContactHasMore(false); setTotalContacts(0); setContactsLoading(false); return; }
@@ -2191,7 +2202,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
                 aria-label={item.label}
                 aria-current={view === item.label ? "page" : undefined}
                 aria-disabled={!available}
-                title={!available ? `${item.label} is not included in this active tier` : desktopNavCollapsed ? item.label : undefined}
+                title={!available ? (tenantPlanError ? "Plan access could not be verified. Refresh the dashboard to retry." : `${item.label} is not included in this active tier`) : desktopNavCollapsed ? item.label : undefined}
                 onClick={() => {
                   if (!available) { setNotice(`${item.label} is not included in this workspace’s active tier.`); return; }
                   goTo(item.label);
@@ -2202,7 +2213,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
                 {item.label === "Inbox" && unreadCount > 0 && (
                   <span className="nav-count">{unreadCount}</span>
                 )}
-                {!available && <LockKeyhole className="ml-auto" size={13} aria-label="Not included in tier" />}
+                {!available && <LockKeyhole className="ml-auto" size={13} aria-label={tenantPlanError ? "Plan verification unavailable" : "Not included in tier"} />}
               </button>;
             })}
           </div>
