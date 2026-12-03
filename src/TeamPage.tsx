@@ -199,6 +199,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
   }
 
   const adminCount = teamMembers.filter((member) => member.role === 'admin').length;
+  const canManageTeam = actorRole === 'owner' || actorRole === 'admin';
   const atMemberLimit = memberLimit !== null && memberLimit > 0 && memberCount >= memberLimit;
 
   const rolePill = (role: string) => (
@@ -220,14 +221,16 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
             <h1>Team</h1>
             <p className="page-description">Manage team access, roles and pending invitations for this business account.</p>
           </div>
-          <div className="flex flex-none flex-wrap items-center gap-2">
-            <button type="button" className="btn btn-secondary" onClick={() => setShowAddModal(true)} disabled={atMemberLimit} title={atMemberLimit ? "Your current plan has no available user seats." : undefined}>
-              <UserPlus size={15} /> Add member
-            </button>
-            <button type="button" className="btn btn-primary" onClick={() => setShowInviteModal(true)} disabled={atMemberLimit} title={atMemberLimit ? "Your current plan has no available user seats." : undefined}>
-              <Mail size={15} /> Invite member
-            </button>
-          </div>
+          {canManageTeam && (
+            <div className="flex flex-none flex-wrap items-center gap-2">
+              <button type="button" className="btn btn-secondary" onClick={() => setShowAddModal(true)} disabled={atMemberLimit} title={atMemberLimit ? "Your current plan has no available user seats." : undefined}>
+                <UserPlus size={15} /> Add member
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => setShowInviteModal(true)} disabled={atMemberLimit} title={atMemberLimit ? "Your current plan has no available user seats." : undefined}>
+                <Mail size={15} /> Invite member
+              </button>
+            </div>
+          )}
         </div>
 
         {message && !showAddModal && !showInviteModal && !showRoleModal && !showRemoveModal && (
