@@ -689,6 +689,7 @@ export default function App() {
   // refresh-token controls remain configured separately in Supabase Auth.
   useEffect(() => {
     if (!supabase || !session?.user?.id) return;
+    const authClient = supabase;
     const idleTimeoutMs = 30 * 60 * 1000;
     let lastActivity = Date.now();
     let timeoutId: number | undefined;
@@ -700,7 +701,7 @@ export default function App() {
       const remaining = idleTimeoutMs - (Date.now() - lastActivity);
       if (remaining <= 0) {
         expired = true;
-        void supabase.auth.signOut({ scope: "local" }).then(({ error }) => {
+        void authClient.auth.signOut({ scope: "local" }).then(({ error }) => {
           if (error) console.error("Automatic idle sign-out failed:", error);
         });
         setNotice("You were signed out after 30 minutes of inactivity. Sign in again to continue.");
