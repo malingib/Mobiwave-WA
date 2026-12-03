@@ -888,13 +888,13 @@ export default function App() {
     // Keep a deep-linked view mounted while the plan lookup is pending. The
     // navigation remains locked during this interval, but redirect only after
     // the backend has confirmed that the active plan does not include it.
-    if (tenantPlanLoading) return;
+    if (tenantLoading || tenantPlanLoading) return;
     const feature = viewTierFeature[view];
     if (feature && !tierFeatureAvailable(feature)) {
       navigate("/dashboard");
       setNotice("That capability is not included in this workspace’s active tier.");
     }
-  }, [view, tenantPlanLoading, tierFeatureAvailable, navigate]);
+  }, [view, tenantLoading, tenantPlanLoading, tierFeatureAvailable, navigate]);
   const loadContacts = useCallback(async () => {
     const requestId = ++contactsRequestId.current;
     if (!supabase || !tenantId) { setContacts([]); setContactHasMore(false); setTotalContacts(0); setContactsLoading(false); return; }
