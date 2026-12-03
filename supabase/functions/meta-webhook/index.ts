@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { decryptToken, verifyMetaSignature } from "../_shared/meta.ts";
 import { emitWebhook } from "../_shared/customer-webhooks.ts";
-import { campaignRecipientPreviousStates } from "../_shared/campaign-recipient-status.ts";
+import { campaignRecipientPreviousStates, isCampaignDeliveryStatus } from "../_shared/campaign-recipient-status.ts";
 import { corsHeaders, json, readRequestText } from "../_shared/cors.ts";
 
 const GRAPH_VERSION = Deno.env.get("META_GRAPH_VERSION") || "v23.0";
@@ -270,7 +270,7 @@ Deno.serve(async (request) => {
         const statusName = String(status.status ?? "");
         const metaId = String(status.id ?? "");
         if (!metaId) continue;
-        const mapped = ["sent", "delivered", "read", "failed"].includes(statusName) ? statusName : null;
+        const mapped = isCampaignDeliveryStatus(statusName) ? statusName : null;
         if (!mapped) continue;
         const providerTimestamp = status.timestamp ? new Date(Number(status.timestamp) * 1000).toISOString() : null;
         // Keep campaign-recipient reporting in step with Meta delivery events.
