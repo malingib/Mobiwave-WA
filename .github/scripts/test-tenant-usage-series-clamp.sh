@@ -17,7 +17,12 @@ declare
   expected_days integer;
 begin
   foreach input_days in array array[null, -10, 0, 1, 30, 365, 366, 900] loop
-    expected_days := least(greatest(coalesce(input_days, 30), 1), 365);
+    expected_days := case
+      when input_days is null then 30
+      when input_days < 1 then 1
+      when input_days > 365 then 365
+      else input_days
+    end;
     actual_days := least(greatest(coalesce(input_days, 30), 1), 365);
     if actual_days <> expected_days then
       raise exception 'Unexpected day clamp for input %: got %, expected %',
