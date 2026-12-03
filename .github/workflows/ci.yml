@@ -60,6 +60,8 @@ jobs:
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Test Daraja payment result classification
+        run: deno test supabase/functions/_shared/mpesa-status_test.ts
       - name: Test Paystack webhook signature verification
         run: deno test supabase/functions/_shared/paystack-signature_test.ts
       - name: Test Paystack environment guard
