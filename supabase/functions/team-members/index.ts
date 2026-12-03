@@ -19,6 +19,52 @@ Deno.serve(async (request) => {
     if (!tenantId) return json({ error: "tenant_id is required." }, 400);
     const action = String(body.action ?? "list");
     const actorRole = await requireTenantRole(auth.admin, tenantId, auth.userId, ["owner", "admin", "agent", "viewer"]);
+    if (action === "update_role") {
+      if (!(["owner", "admin"].includes(actorRole))) return json({ error: "Only workspace owners and admins can change member roles." }, 403);
+      const targetUserId = String(body.user_id ?? "");
+      const nextRole = String(body.role ?? "");
+      if (!targetUserId || !["admin", "agent", "viewer"].includes(nextRole)) {
+        return json({ error: "A valid member and workspace role are required." }, 400);
+      }
+      if (targetUserId === auth.userId) return json({ error: "You cannot change your own workspace role." }, 409);
+      if (nextRole === "admin" && actorRole !== "owner") {
+        return json({ error: "Only the workspace owner can grant administrator access." }, 403);
+      }
+      const { data: target, error: targetError } = await auth.admin.from("tenant_members")
+        .select("user_id,role").eq("tenant_id", tenantId).eq("user_id", targetUserId).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target) return json({ error: "This member is no longer in the workspace." }, 404);
+      if (target.role === "owner") return json({ error: "The workspace owner role cannot be changed here." }, 409);
+      if (actorRole !== "owner" && target.role === "admin") {
+        return json({ error: "Only the workspace owner can change another administrator's role." }, 403);
+      }
+      const { data: updated, error: updateError } = await auth.admin.from("tenant_members")
+        .update({ role: nextRole }).eq("tenant_id", tenantId).eq("user_id", targetUserId)
+        .neq("role", "owner").select("user_id,role").maybeSingle();
+      if (updateError) throw updateError;
+      if (!updated) return json({ error: "The member role could not be updated. Refresh the team list and try again." }, 409);
+      return json({ ok: true, member: updated });
+    }
+    if (action === "remove") {
+      if (!(["owner", "admin"].includes(actorRole))) return json({ error: "Only workspace owners and admins can remove members." }, 403);
+      const targetUserId = String(body.user_id ?? "");
+      if (!targetUserId) return json({ error: "A member is required." }, 400);
+      if (targetUserId === auth.userId) return json({ error: "You cannot remove yourself from this workspace." }, 409);
+      const { data: target, error: targetError } = await auth.admin.from("tenant_members")
+        .select("user_id,role").eq("tenant_id", tenantId).eq("user_id", targetUserId).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target) return json({ error: "This member is no longer in the workspace." }, 404);
+      if (target.role === "owner") return json({ error: "The workspace owner cannot be removed here." }, 409);
+      if (actorRole !== "owner" && target.role === "admin") {
+        return json({ error: "Only the workspace owner can remove another administrator." }, 403);
+      }
+      const { data: removed, error: removeError } = await auth.admin.from("tenant_members")
+        .delete().eq("tenant_id", tenantId).eq("user_id", targetUserId)
+        .neq("role", "owner").select("user_id").maybeSingle();
+      if (removeError) throw removeError;
+      if (!removed) return json({ error: "The member could not be removed. Refresh the team list and try again." }, 409);
+      return json({ ok: true, user_id: removed.user_id });
+    }
     if (action === "invite") {
       if (!(["owner", "admin"].includes(actorRole))) return json({ error: "Only workspace owners and admins can invite members." }, 403);
       const email = String(body.email ?? "").trim().toLowerCase();
