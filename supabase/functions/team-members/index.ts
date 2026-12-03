@@ -134,7 +134,7 @@ Deno.serve(async (request) => {
     }
     if (action !== "list") return json({ error: "Unsupported team action." }, 400);
     const [{ data: members, error }, { count: memberCount, error: countError }] = await Promise.all([
-      auth.admin.from("tenant_members").select("user_id,role").eq("tenant_id", tenantId).order("created_at").limit(200),
+      auth.admin.from("tenant_members").select("user_id,role,created_at").eq("tenant_id", tenantId).order("created_at").limit(200),
       auth.admin.from("tenant_members").select("user_id", { count: "exact", head: true }).eq("tenant_id", tenantId),
     ]);
     if (error) throw error;
@@ -157,9 +157,17 @@ Deno.serve(async (request) => {
       const user = usersById.get(member.user_id);
       const email = user?.email ?? "";
       const name = String((user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? email) || "Team member");
-      return { user_id: member.user_id, role: member.role, name, email };
+      const pending = Boolean(user?.invited_at && !user?.confirmed_at);
+      return { user_id: member.user_id, role: member.role, name, email, created_at: member.created_at, pending };
     });
-    return json({ members: rows, member_count: memberCount ?? rows.length });
+    const pendingInvitations = rows
+      .filter((member) => member.pending)
+      .map((member) => ({ id: member.user_id, email: member.email, role: member.role, created_at: member.created_at }));
+    return json({
+      members: rows.filter((member) => !member.pending),
+      pending_invitations: pendingInvitations,
+      member_count: memberCount ?? rows.length,
+    });
   } catch (error) {
     const message = errorMessage(error);
     return json({ error: message }, /sign in|session is invalid/i.test(message) ? 401 : /permission/i.test(message) ? 403 : 400);
