@@ -289,3 +289,55 @@ test("client dashboard locks tier-restricted navigation when plan lookup fails",
   await expect(campaigns).toHaveAttribute("aria-disabled", "true");
   await expect(campaigns).toHaveAttribute("title", /not included in this active tier/i);
 });
+
+test("late tenant profile refresh cannot replace the newly selected workspace", async ({ page }) => {
+  await mockPlatformBackend(page);
+  let releaseProfileSave!: () => void;
+  const profileSaveGate = new Promise<void>((resolve) => { releaseProfileSave = resolve; });
+  let profileSaveStarted!: () => void;
+  const profileSaveStartedGate = new Promise<void>((resolve) => { profileSaveStarted = resolve; });
+
+  await page.route("**/rest/v1/rpc/platform_update_tenant_profile", async (route) => {
+    profileSaveStarted();
+    await profileSaveGate;
+    await json(route, "client-1");
+  });
+  await page.route("**/rest/v1/rpc/platform_tenant_detail", async (route) => {
+    const payload = route.request().postDataJSON() as { p_tenant_id?: string };
+    const isBluewave = payload.p_tenant_id === "client-2";
+    await json(route, {
+      tenant: {
+        id: payload.p_tenant_id,
+        name: isBluewave ? "Bluewave Workspace Details" : "Acme Retail",
+        slug: isBluewave ? "bluewave-logistics" : "acme-retail",
+        created_at: "2026-10-03T11:00:00.000Z",
+        company_name: null, business_type: "business", country_code: "KE",
+        website: null, contact_phone: null,
+      },
+      admin: { billing_exempt: false, is_demo: false },
+      admin_audit: [],
+      counts: { members: 2, contacts: 44, opted_in: 40, open_conversations: 1, campaigns: 1, approved_templates: 2, messages_30d: 96, outcome_unknown_30d: 0, last_message_at: null },
+      integration: { connected: false, verified: false, enabled: false, display_phone_number: null, verified_name: null, last_error_code: null, last_health_check_at: null, messaging_limit_tier: null, quality_rating: null },
+      delivery_health: { queued: 0, failed: 0, dead: 0, oldest_pending_at: null },
+      meta_events: { pending: 0, dead_letter: 0 }, alerts: [], recent_deliveries: [],
+      plan: { status: "active", tier_name: "Basic", currency: "KES", monthly_price_minor: 300000, starts_on: "2026-10-03", ends_on: null },
+      billing: { open_invoices: 0, outstanding_minor: 0, paid_minor: 0 },
+      mpesa: { configured: false, environment: null, recent: [] },
+    });
+  });
+
+  await signIn(page);
+  await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
+  await page.getByRole("tab", { name: "Company profile" }).click();
+  await page.getByLabel("Legal / company name").fill("Acme Updated Ltd");
+  await page.getByRole("button", { name: "Save company profile" }).click();
+  await profileSaveStartedGate;
+
+  await page.getByRole("button", { name: "Close workspace details" }).click();
+  await page.getByRole("button", { name: "Open workspace Bluewave Logistics" }).click();
+  await expect(page.getByText("Bluewave Workspace Details", { exact: true })).toBeVisible();
+
+  releaseProfileSave();
+  await expect(page.getByText("Bluewave Workspace Details", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bluewave Logistics", exact: true })).toBeVisible();
+});
