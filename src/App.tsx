@@ -827,7 +827,10 @@ export default function App() {
     messageRequestId.current++;
     overviewRequestId.current++;
     uploadXhrRef.current?.abort();
-    clearWorkspaceUiState();
+    // Preserve the newly selected tenant while clearing prior-tenant UI
+    // selections. Removing the whole key here would lose the workspace choice
+    // on reload.
+    writeWorkspaceUiState({ tenantId, selectedConversation: "", statusFilter: "open", assigneeFilter: "all", contactPage: 0 });
     setNotice("");
     setTenantPlan(null);
     setTenantPlanLoading(true);
