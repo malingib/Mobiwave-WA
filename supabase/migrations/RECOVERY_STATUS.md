@@ -4,7 +4,7 @@ Last reconciled against the production `supabase_migrations.schema_migrations` l
 
 ## Recovered
 
-The production ledger contains 85 versions. The repository now contains 85 versioned SQL files. Recoverable SQL was restored from the ledger's `statements` array. Where production used a different timestamp for an otherwise identical migration, the repository filename now uses the production version. The duplicate `meta_webhook_verification_source` version at `20261127105221` is represented by an explicit no-op migration because its SQL was already applied by `20261127102238`.
+The production ledger and repository now each contain 86 versioned migrations. The 2026-12-03 tenant profile management migration was applied as production version `20261203171908` and its source filename matches that version. Recoverable SQL was restored from the ledger's `statements` array. Where production used a different timestamp for an otherwise identical migration, the repository filename now uses the production version. The duplicate `meta_webhook_verification_source` version at `20261127105221` is represented by an explicit no-op migration because its SQL was already applied by `20261127102238`.
 
 ## Historical records whose SQL is unavailable
 
