@@ -540,3 +540,32 @@ test("late campaign counts cannot replace the campaign currently selected", asyn
   await expect(recipientStat).toContainText("22");
   await expect(page.getByRole("heading", { name: "Second campaign" })).toBeVisible();
 });
+
+test("adding an existing teammate submits the email and role selected in its dialog", async ({ page }) => {
+  let invitationPayload: Record<string, unknown> | null = null;
+  await page.route("**/functions/v1/team-members", async (route) => {
+    if (route.request().method() === "OPTIONS") return json(route, {});
+    const payload = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
+    if (payload.action === "invite") {
+      invitationPayload = payload;
+      return json(route, { ok: true, invited: false });
+    }
+    return json(route, { members: [{ user_id: user.id, role: "admin", name: "E2E Agent", email: user.email }], member_count: 1 });
+  });
+
+  await signIn(page);
+  await openView(page, "Team");
+  await page.getByRole("button", { name: "Add member" }).click();
+  await page.getByPlaceholder("teammate@company.co.ke").fill("newperson@example.com");
+  await page.getByRole("combobox").last().selectOption("admin");
+  await page.getByRole("button", { name: "Add member", exact: true }).last().click();
+
+  await expect.poll(() => invitationPayload).not.toBeNull();
+  expect(invitationPayload).toMatchObject({
+    action: "invite",
+    tenant_id: "e2e-tenant-1",
+    email: "newperson@example.com",
+    role: "admin",
+  });
+  await expect(page.getByText("Teammate added successfully")).toBeVisible();
+});
