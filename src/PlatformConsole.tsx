@@ -227,6 +227,85 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
   const canManage = role === "owner";
   const auditPageSize = 50;
 
+  useEffect(() => {
+    if (!detail) { setProfileDraft(null); return; }
+    setProfileDraft({
+      name: detail.tenant.name || "",
+      companyName: detail.tenant.company_name || "",
+      businessType: detail.tenant.business_type || "",
+      countryCode: detail.tenant.country_code || "",
+      website: detail.tenant.website || "",
+      contactPhone: detail.tenant.contact_phone || "",
+    });
+    setProfileError("");
+    setProfileSuccess("");
+    setAdminError("");
+  }, [detail]);
+
+  const refreshTenantDetail = useCallback(async (tenantId: string) => {
+    if (!supabase) throw new Error("Supabase is not configured for this deployment.");
+    const { data, error: rpcError } = await withTimeout(
+      supabase.rpc("platform_tenant_detail", { p_tenant_id: tenantId }),
+      "Refreshing workspace detail",
+    );
+    if (rpcError) throw rpcError;
+    const parsed = asObject<TenantDetail>(data);
+    if (!parsed) throw new Error("The updated workspace details could not be loaded.");
+    setDetail(parsed);
+    return parsed;
+  }, []);
+
+  const saveTenantProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!canManage || !selected || !profileDraft || !supabase || profileSaving) return;
+    setProfileSaving(true);
+    setProfileError("");
+    setProfileSuccess("");
+    try {
+      const { error: saveError } = await withTimeout(supabase.rpc("platform_update_tenant_profile", {
+        p_tenant_id: selected.tenant_id,
+        p_name: profileDraft.name.trim(),
+        p_company_name: profileDraft.companyName.trim() || null,
+        p_business_type: profileDraft.businessType || null,
+        p_country_code: profileDraft.countryCode.trim().toUpperCase() || null,
+        p_website: profileDraft.website.trim() || null,
+        p_contact_phone: profileDraft.contactPhone.trim() || null,
+      }), "Saving tenant profile");
+      if (saveError) throw saveError;
+      const refreshed = await refreshTenantDetail(selected.tenant_id);
+      setSelected((current) => current ? { ...current, name: refreshed.tenant.name } : current);
+      setProfileSuccess("Company profile saved.");
+      void load();
+    } catch (cause) {
+      setProfileError(cause instanceof Error ? cause.message : "The tenant profile could not be saved.");
+    } finally {
+      setProfileSaving(false);
+    }
+  };
+
+  const updateTenantAdminFlag = async (flag: "demo" | "billing_exempt", nextValue: boolean) => {
+    if (!canManage || !selected || !supabase || adminSaving) return;
+    const action = flag === "demo" ? "demo designation" : "billing exemption";
+    const confirmation = nextValue
+      ? (flag === "demo" ? "Confirm marking this workspace as a demo account?" : "Confirm exempting this workspace from MobiWave subscription billing?")
+      : "Confirm removing this workspace's " + action + "?";
+    if (!window.confirm(confirmation)) return;
+    setAdminSaving(true);
+    setAdminError("");
+    try {
+      const result = flag === "demo"
+        ? await withTimeout(supabase.rpc("platform_set_tenant_demo", { p_tenant_id: selected.tenant_id, p_is_demo: nextValue }), "Updating demo designation")
+        : await withTimeout(supabase.rpc("platform_set_billing_exemption", { p_tenant_id: selected.tenant_id, p_exempt: nextValue }), "Updating billing exemption");
+      if (result.error) throw result.error;
+      await refreshTenantDetail(selected.tenant_id);
+      void load();
+    } catch (cause) {
+      setAdminError(cause instanceof Error ? cause.message : "The " + action + " could not be updated.");
+    } finally {
+      setAdminSaving(false);
+    }
+  };
+
   const load = useCallback(async () => {
     if (!supabase) {
       setError("Supabase is not configured for this deployment.");
