@@ -40,6 +40,8 @@ export function MetaBillingPanel({ tenantId, canManage }: { tenantId: string; ca
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const requestIdRef = useRef(0);
+  const activeTenantIdRef = useRef(tenantId);
+  activeTenantIdRef.current = tenantId;
 
   useEffect(() => {
     requestIdRef.current += 1;
@@ -72,14 +74,14 @@ export function MetaBillingPanel({ tenantId, canManage }: { tenantId: string; ca
       if (!result?.ok || !result?.account || !result?.balance) {
         throw new Error(typeof result?.error === "string" ? result.error : "Meta returned an incomplete billing response. No balance has been assumed.");
       }
-      if (requestId !== requestIdRef.current || requestedTenantId !== tenantId) return;
+      if (requestId !== requestIdRef.current || activeTenantIdRef.current !== requestedTenantId) return;
       setData(result as MetaBillingResponse);
     } catch (cause) {
-      if (requestId === requestIdRef.current && requestedTenantId === tenantId) {
+      if (requestId === requestIdRef.current && activeTenantIdRef.current === requestedTenantId) {
         setError(cause instanceof Error ? cause.message : "Meta billing information could not be checked.");
       }
     } finally {
-      if (requestId === requestIdRef.current) setLoading(false);
+      if (requestId === requestIdRef.current && activeTenantIdRef.current === requestedTenantId) setLoading(false);
     }
   }, [tenantId, canManage, loading]);
 
