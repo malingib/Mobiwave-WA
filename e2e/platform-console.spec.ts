@@ -375,7 +375,7 @@ test("nested discard confirmation keeps focus inside the topmost billing dialog"
 
   await expect(page.getByRole("heading", { name: "Discard unsaved changes?" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(2);
-  await page.getByRole("button", { name: "Continue editing" }).click();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(1);
   await expect(page.getByLabel("Legal / billing name *")).toHaveValue("Acme Edited Ltd");
 
