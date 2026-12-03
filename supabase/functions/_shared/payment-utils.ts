@@ -2,6 +2,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { CommercialError, ErrorCode, createPaymentError, createMpesaError } from './error-handling.ts';
+import { toDarajaAmount } from './mpesa-amount.ts';
 
 export interface PaymentAmount {
   amount: number;
@@ -173,7 +174,7 @@ export class MpesaApi {
       Password: password,
       Timestamp: timestamp,
       TransactionType: 'CustomerPayBillOnline',
-      Amount: Math.round(amount * 100), // Convert to cents
+      Amount: toDarajaAmount(amount), // Daraja accepts whole KES, not cents
       PartyA: phoneNumber,
       PartyB: this.credentials.shortcode,
       PhoneNumber: phoneNumber,
@@ -230,8 +231,8 @@ export class MpesaApi {
 // Payment validation utilities
 export class PaymentValidator {
   static validateAmount(amount: number): void {
-    if (!Number.isFinite(amount) || amount <= 0) {
-      throw createPaymentError('Invalid payment amount', { amount });
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      throw createPaymentError('Payment amount must be a positive whole number of KES', { amount });
     }
     
     // Check maximum amount (KES 1,000,000)
@@ -388,8 +389,8 @@ export class PaymentFormatter {
   }
   
   static formatAmountForMpesa(amount: number): number {
-    // Convert to cents (KES uses 2 decimal places)
-    return Math.round(amount * 100);
+    // Daraja STK Push accepts whole KES amounts; do not multiply by 100.
+    return toDarajaAmount(amount);
   }
   
   static parseAmount(amountStr: string): number {
