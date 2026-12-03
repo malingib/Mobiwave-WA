@@ -103,20 +103,18 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
   // Adding an existing user is the same server flow as inviting by email:
   // team-members resolves the account and creates the workspace membership.
   const handleAddMember = async () => {
-    setInviteEmail(newMemberEmail);
-    setInviteRole(newMemberRole);
     setShowAddModal(false);
-    await handleSendInvitation();
+    await handleSendInvitation(newMemberEmail, newMemberRole);
   };
 
-  const handleSendInvitation = async () => {
-    if (!inviteEmail || !tenantId) { setMessage({ type: 'error', text: 'Please enter an email address' }); return; }
+  const handleSendInvitation = async (email = inviteEmail, role = inviteRole) => {
+    if (!email || !tenantId) { setMessage({ type: 'error', text: 'Please enter an email address' }); return; }
     const requestId = ++mutationRequestId.current;
     const requestedTenantId = tenantId;
     setProcessing(true); setMessage(null);
     try {
       const { data, error } = await supabase.functions.invoke('team-members', {
-        body: { action: 'invite', tenant_id: requestedTenantId, email: inviteEmail, role: inviteRole === 'admin' ? 'admin' : 'agent', redirect_origin: window.location.origin }
+        body: { action: 'invite', tenant_id: requestedTenantId, email, role: role === 'admin' ? 'admin' : 'agent', redirect_origin: window.location.origin }
       });
       if (requestId !== mutationRequestId.current || requestedTenantId !== tenantId) return;
       if (error) throw error;
