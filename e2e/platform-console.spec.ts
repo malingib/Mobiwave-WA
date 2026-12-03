@@ -277,3 +277,15 @@ test("client users receive a 403 when they try to open the platform console", as
   await expect(page.getByText(/403/)).toBeVisible();
   await expect(page.locator(".platform-sidebar")).toHaveCount(0);
 });
+
+test("client dashboard locks tier-restricted navigation when plan lookup fails", async ({ page }) => {
+  await mockPlatformBackend(page, { platformRole: null, memberships: clientMembership });
+  await page.route("**/rest/v1/rpc/platform_tenant_plan", async (route) => {
+    await json(route, { message: "Plan service unavailable" }, 503);
+  });
+  await signInToClientWorkspace(page);
+
+  const campaigns = page.getByRole("button", { name: "Campaigns" });
+  await expect(campaigns).toHaveAttribute("aria-disabled", "true");
+  await expect(campaigns).toHaveAttribute("title", /not included in this active tier/i);
+});
