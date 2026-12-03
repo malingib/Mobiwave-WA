@@ -74,6 +74,10 @@ jobs:
         run: deno test --allow-env supabase/functions/_shared/media-upload-token_test.ts
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Test tenant usage-series day clamp
+        env:
+          DATABASE_URL: postgresql://test:test@localhost:5432/mobiwave_test
+        run: bash .github/scripts/test-tenant-usage-series-clamp.sh
       - name: Test concurrent idempotency claims against PostgreSQL
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/mobiwave_test
