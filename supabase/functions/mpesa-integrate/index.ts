@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { corsHeaders } from "../_shared/cors.ts";
+import { corsHeaders, readRequestText } from "../_shared/cors.ts";
 import {
   CommercialError,
   ErrorCode,
@@ -199,8 +199,23 @@ serve(async (req) => {
       throw new CommercialError(ErrorCode.INVALID_TOKEN, 'Invalid authentication token');
     }
 
-    // Parse request body
-    const body = await req.json() as PaymentRequest;
+    // Bound the body before parsing to prevent oversized JSON payloads.
+    const rawBody = await readRequestText(req, 16 * 1024);
+    if (rawBody === null) {
+      return new Response(JSON.stringify({ error: "Request body exceeds the 16 KiB limit." }), {
+        status: 413,
+        headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
+    let body: PaymentRequest;
+    try {
+      body = JSON.parse(rawBody) as PaymentRequest;
+    } catch {
+      return new Response(JSON.stringify({ error: "Request body must contain valid JSON." }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
     const { tenant_id, amount, phone_number } = body;
 
     if (!tenant_id) {
@@ -486,10 +501,14 @@ async function checkPaymentStatus(body: PaymentRequest, tenant_id: string): Prom
     }, 3, 1000);
 
     // Update transaction status
+    // Daraja ResponseCode only confirms that the status-query request was
+    // accepted. ResultCode is the actual STK payment outcome. Never mark a
+    // payment complete based only on ResponseCode === "0".
+    const paymentResultCode = String(statusData.ResultCode ?? "");
     let newStatus = 'pending';
-    if (statusData.ResponseCode === '0') {
+    if (paymentResultCode === '0') {
       newStatus = 'completed';
-    } else if (statusData.ResponseCode === '1') {
+    } else if (/^\d+$/.test(paymentResultCode)) {
       newStatus = 'failed';
     }
 
@@ -497,7 +516,7 @@ async function checkPaymentStatus(body: PaymentRequest, tenant_id: string): Prom
       .from('mpesa_transactions')
       .update({
         status: newStatus,
-        result_code: parseInt(statusData.ResponseCode),
+        result_code: /^\d+$/.test(paymentResultCode) ? Number.parseInt(paymentResultCode, 10) : null,
         result_description: statusData.ResponseDescription,
         updated_at: new Date().toISOString()
       })
