@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import { withTimeout } from "./lib/runtime.js";
-import { Brand, Empty, KpiCard, Modal } from "./components/ui";
+import { Brand, Empty, KpiCard, Modal, useConfirm } from "./components/ui";
 import PlatformBilling from "./PlatformBilling";
 
 type PlatformTenant = {
@@ -227,6 +227,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditPage, setAuditPage] = useState(0);
 
+  const { confirm, confirmElement } = useConfirm();
   const canManage = role === "owner";
   const auditPageSize = 50;
   const overviewRequestRef = useRef(0);
@@ -311,7 +312,13 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
     const confirmation = nextValue
       ? (flag === "demo" ? "Confirm marking this workspace as a demo account?" : "Confirm exempting this workspace from MobiWave subscription billing?")
       : "Confirm removing this workspace's " + action + "?";
-    if (!window.confirm(confirmation)) return;
+    const confirmed = await confirm({
+      title: flag === "demo" ? "Change demo designation?" : "Change billing exemption?",
+      description: confirmation + " This change is recorded in the platform audit log and affects MobiWave subscription administration only.",
+      confirmLabel: "Confirm change",
+      cancelLabel: "Keep current",
+    });
+    if (!confirmed) return;
     const tenantId = selected.tenant_id;
     const requestId = ++adminMutationRequestRef.current;
     setAdminSaving(true);
@@ -1172,6 +1179,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
             </div>
         </>}
       </Modal>
+      {confirmElement}
     </div>
   );
 }
