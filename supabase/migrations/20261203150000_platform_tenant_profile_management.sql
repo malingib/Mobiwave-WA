@@ -181,9 +181,7 @@ begin
 
   return result;
 end;
-$function$
-
-
+$function$;
 
 create or replace function public.platform_update_tenant_profile(
   p_tenant_id uuid,
