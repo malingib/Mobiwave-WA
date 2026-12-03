@@ -408,6 +408,7 @@ export default function App() {
   const [signupTermsAccepted, setSignupTermsAccepted] = useState(false);
   const [signupPhoneVerified, setSignupPhoneVerified] = useState(false);
   const [forcePasswordSetup, setForcePasswordSetup] = useState(false);
+  const [pendingPasswordUpdated, setPendingPasswordUpdated] = useState(false);
   const [confirmSignupPassword, setConfirmSignupPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -599,6 +600,7 @@ export default function App() {
   // object on every event would cascade into a full tenant + workspace reload.
   // Only a genuine identity change should invalidate workspace state.
   const signedInUserIdRef = useRef<string | null>(null);
+  const currentUserRef = useRef<User | null>(null);
   const applyAuthState = useCallback((next: Session | null) => {
     setSession((previous) => (
       previous?.access_token === next?.access_token
@@ -608,9 +610,16 @@ export default function App() {
         : next
     ));
     const nextUserId = next?.user?.id ?? null;
+    const nextUser = next?.user ?? null;
     if (nextUserId !== signedInUserIdRef.current) {
       signedInUserIdRef.current = nextUserId;
-      setUser(next?.user ?? null);
+      currentUserRef.current = nextUser;
+      setUser(nextUser);
+    } else if (nextUser && JSON.stringify(nextUser.user_metadata) !== JSON.stringify(currentUserRef.current?.user_metadata)) {
+      // Auth metadata can change while the identity stays the same (e.g. the
+      // signup_pending flag is cleared after workspace provisioning).
+      currentUserRef.current = nextUser;
+      setUser(nextUser);
     }
   }, []);
   useEffect(() => {
@@ -636,6 +645,10 @@ export default function App() {
           } else if (validation.data.user.id !== restored.user.id) {
             await authClient.auth.signOut({ scope: "local" });
             restored = null;
+          } else {
+            // getSession() may contain stale user metadata from local storage.
+            // Use the server-validated user so completed signup is not reopened.
+            restored = { ...restored, user: validation.data.user };
           }
         }
         if (mounted) applyAuthState(restored);
@@ -1324,20 +1337,65 @@ export default function App() {
     if (newPassword !== confirmSignupPassword) { setNotice("The passwords do not match."); return; }
     setBusy(true); setNotice("");
     try {
-      const { error: passwordError } = await supabase.auth.updateUser({ password: newPassword });
-      if (passwordError) { setNotice("Could not set your password. Please try again."); return; }
+      if (!pendingPasswordUpdated) {
+        const { error: passwordError } = await supabase.auth.updateUser({ password: newPassword });
+        if (passwordError) {
+          const code = String((passwordError as { code?: string }).code ?? "");
+          const message = String(passwordError.message ?? "").toLowerCase();
+          if (code === "same_password" || message.includes("different from the old password")) {
+            setNotice("That is already your current password. Choose a different password to secure this account.");
+          } else if (code === "weak_password" || message.includes("password should")) {
+            setNotice("Choose a stronger password. Use at least 12 characters and avoid a password you have used before.");
+          } else if (code === "over_request_rate_limit" || message.includes("rate limit")) {
+            setNotice("Too many password attempts. Wait a few minutes, then try again.");
+          } else {
+            console.error("Pending signup password update failed:", passwordError);
+            setNotice("We couldn't save your password. Check your connection and try again. Your account setup has not been completed.");
+          }
+          return;
+        }
+        setPendingPasswordUpdated(true);
+      }
+
       const { data, error } = await supabase.functions.invoke("signup-verification", { body: { action: "complete" } });
-      if (error || !data?.ok) {
-        setNotice(data?.error || "Workspace setup could not be completed. Contact support if this continues.");
+      let completionMessage = typeof data?.error === "string" ? data.error : "";
+      if (error && !completionMessage) {
+        const response = (error as { context?: unknown }).context;
+        if (response instanceof Response) {
+          try {
+            const payload = await response.clone().json();
+            if (typeof payload?.error === "string") completionMessage = payload.error;
+          } catch { /* use the safe fallback below */ }
+        }
+      }
+      if (error || !data?.ok || !data?.tenant?.id) {
+        console.error("Pending signup workspace completion failed:", error ?? data);
+        setNotice(completionMessage || (error
+          ? "Your password is saved, but we couldn't finish creating the workspace because the setup service could not be reached. Your progress is safe. Select Finish setup to retry."
+          : "Your password is saved, but workspace setup is not complete. Your progress is safe. Select Finish setup to retry."));
         return;
       }
+
+      // The database transaction clears signup_pending. Fetch the authoritative
+      // Auth user before navigating so stale local metadata cannot reopen this form.
+      const { data: refreshed, error: refreshError } = await supabase.auth.getUser();
+      if (refreshError || !refreshed.user || refreshed.user.user_metadata?.signup_pending === true) {
+        console.error("Signup completed but refreshed Auth metadata is not yet current:", refreshError);
+        setNotice("Your workspace is ready, but account status is still syncing. Refresh this page in a moment; do not create another account.");
+        return;
+      }
+      currentUserRef.current = refreshed.user;
+      setUser(refreshed.user);
       setNewPassword("");
       setConfirmSignupPassword("");
+      setPendingPasswordUpdated(false);
       setForcePasswordSetup(false);
       window.location.replace("/dashboard");
     } catch (error) {
       console.error("Pending signup completion failed:", error);
-      setNotice("Account setup could not be completed. Please try again.");
+      setNotice(pendingPasswordUpdated
+        ? "Your password is saved, but workspace setup could not be completed. Select Finish setup to retry."
+        : "Account setup could not be completed. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -1957,7 +2015,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
       </div>
     </div>;
   }
-  if ((forcePasswordSetup || user?.user_metadata?.signup_pending === true) && user) return <div className="auth-screen"><form className="auth-card" onSubmit={finishPendingSignup}><Brand /><h1>Secure your account</h1><p>Confirm your email is verified. Choose a private password to finish setting up your MobiWave WA workspace.</p><div className="field"><label htmlFor="signup-new-password">New password</label><div className="auth-input-wrap"><input id="signup-new-password" type={showNewPassword ? "text" : "password"} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required placeholder="At least 12 characters" /><button type="button" className="auth-password-toggle" onClick={() => setShowNewPassword((value) => !value)} aria-label={showNewPassword ? "Hide new password" : "Show new password"}>{showNewPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div></div><div className="field"><label htmlFor="signup-confirm-password">Confirm password</label><div className="auth-input-wrap"><input id="signup-confirm-password" type={showConfirmSignupPassword ? "text" : "password"} value={confirmSignupPassword} onChange={(e) => setConfirmSignupPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required placeholder="Re-enter your password" /><button type="button" className="auth-password-toggle" onClick={() => setShowConfirmSignupPassword((value) => !value)} aria-label={showConfirmSignupPassword ? "Hide confirmation password" : "Show confirmation password"}>{showConfirmSignupPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div></div>{notice && <div className="inline-notice" role="status">{notice}</div>}<button className="primary-button full" disabled={busy}>{busy ? "Securing account…" : "Set password and finish setup"}</button></form></div>;
+  if ((forcePasswordSetup || user?.user_metadata?.signup_pending === true) && user) return <div className="auth-screen"><form className="auth-card" onSubmit={finishPendingSignup}><Brand /><h1>Secure your account</h1><p>Confirm your email is verified. Choose a private password to finish setting up your MobiWave WA workspace.</p><div className="field"><label htmlFor="signup-new-password">New password</label><div className="auth-input-wrap"><input id="signup-new-password" type={showNewPassword ? "text" : "password"} value={newPassword} onChange={(e) => { setNewPassword(e.target.value); setPendingPasswordUpdated(false); }} minLength={12} maxLength={128} autoComplete="new-password" required placeholder="At least 12 characters" /><button type="button" className="auth-password-toggle" onClick={() => setShowNewPassword((value) => !value)} aria-label={showNewPassword ? "Hide new password" : "Show new password"}>{showNewPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div></div><div className="field"><label htmlFor="signup-confirm-password">Confirm password</label><div className="auth-input-wrap"><input id="signup-confirm-password" type={showConfirmSignupPassword ? "text" : "password"} value={confirmSignupPassword} onChange={(e) => setConfirmSignupPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required placeholder="Re-enter your password" /><button type="button" className="auth-password-toggle" onClick={() => setShowConfirmSignupPassword((value) => !value)} aria-label={showConfirmSignupPassword ? "Hide confirmation password" : "Show confirmation password"}>{showConfirmSignupPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div></div>{notice && <div className="inline-notice" role="alert" aria-live="assertive">{notice}</div>}<button className="primary-button full" disabled={busy}>{busy ? (pendingPasswordUpdated ? "Finishing setup…" : "Securing account…") : pendingPasswordUpdated ? "Finish workspace setup" : "Set password and finish setup"}</button></form></div>;
   if (tenantLoading) return <div className="auth-screen" role="status"><LoaderCircle className="spin" /><span>Loading your inbox…</span></div>;
   const isPlatformRoute = pathname === "/admin" || pathname.startsWith("/admin/");
   if (isPlatformRoute && !platformRole) return <ErrorPage kind="forbidden" />;
