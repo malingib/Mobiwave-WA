@@ -237,6 +237,8 @@ test("platform owner can edit tenant company profile and audited account designa
   await page.getByRole("button", { name: "Confirm change" }).click();
   await expect(page.getByText("MobiWave subscription invoices are exempt for this workspace.")).toBeVisible();
   await page.getByRole("button", { name: "Mark as demo" }).click();
+  await expect(page.getByRole("heading", { name: "Change demo designation?" })).toBeVisible();
+  await page.getByRole("button", { name: "Confirm change" }).click();
   await expect(page.getByText("This workspace is designated as a demo account.")).toBeVisible();
 
   await page.getByRole("tab", { name: "Activity" }).click();
