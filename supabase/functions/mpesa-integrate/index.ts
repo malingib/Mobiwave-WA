@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders, readRequestText } from "../_shared/cors.ts";
+import { classifyMpesaResultCode } from "../_shared/mpesa-status.ts";
 import {
   CommercialError,
   ErrorCode,
@@ -505,12 +506,7 @@ async function checkPaymentStatus(body: PaymentRequest, tenant_id: string): Prom
     // accepted. ResultCode is the actual STK payment outcome. Never mark a
     // payment complete based only on ResponseCode === "0".
     const paymentResultCode = String(statusData.ResultCode ?? "");
-    let newStatus = 'pending';
-    if (paymentResultCode === '0') {
-      newStatus = 'completed';
-    } else if (/^\d+$/.test(paymentResultCode)) {
-      newStatus = 'failed';
-    }
+    const newStatus = classifyMpesaResultCode(statusData.ResultCode);
 
     await supabase
       .from('mpesa_transactions')
