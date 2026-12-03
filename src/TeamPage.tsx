@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Mail, ShieldCheck, UserPlus, Users } from 'lucide-react';
 import { supabase as supabaseClient } from './lib/supabase';
 import { MarketingChrome } from './components/MarketingChrome';
@@ -41,19 +41,39 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
   const [inviteRole, setInviteRole] = useState<'admin' | 'editor'>('editor');
   const [processing, setProcessing] = useState(false);
   const [tenantId, setTenantId] = useState(activeTenantId);
+  const fetchRequestId = useRef(0);
+  const mutationRequestId = useRef(0);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  useEffect(() => { setTenantId(activeTenantId); }, [activeTenantId]);
+  useEffect(() => {
+    fetchRequestId.current += 1;
+    mutationRequestId.current += 1;
+    setTenantId(activeTenantId);
+    setLoading(true);
+    setTeamMembers([]);
+    setMemberCount(0);
+    setMemberLimit(null);
+    setInvitations([]);
+    setMessage(null);
+    setShowAddModal(false);
+    setShowInviteModal(false);
+    setSelectedMember(null);
+    setProcessing(false);
+  }, [activeTenantId]);
   useEffect(() => {
     if (tenantId) void fetchTeamData();
+    else setLoading(false);
   }, [tenantId]);
 
   const fetchTeamData = async () => {
-    if (!tenantId) return;
+    const requestId = ++fetchRequestId.current;
+    const requestedTenantId = tenantId;
+    if (!requestedTenantId) return;
     try {
       const { data, error } = await supabase.functions.invoke('team-members', {
-        body: { action: 'list', tenant_id: tenantId }
+        body: { action: 'list', tenant_id: requestedTenantId }
       });
+      if (requestId !== fetchRequestId.current || requestedTenantId !== tenantId) return;
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       const members = (data?.members ?? []).map((member: { user_id: string; role: string; name: string; email: string }) => ({
@@ -65,16 +85,18 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
       }));
       setTeamMembers(members);
       setMemberCount(Number(data?.member_count ?? members.length));
-      const { data: plan, error: planError } = await supabase.rpc('platform_tenant_plan', { p_tenant_id: tenantId });
+      const { data: plan, error: planError } = await supabase.rpc('platform_tenant_plan', { p_tenant_id: requestedTenantId });
+      if (requestId !== fetchRequestId.current || requestedTenantId !== tenantId) return;
       if (!planError) setMemberLimit(Number(plan?.tier?.max_team_members ?? 0));
       else setMemberLimit(null);
       // The invite flow adds members directly; there is no separate invitation record.
       setInvitations([]);
     } catch (error) {
+      if (requestId !== fetchRequestId.current || requestedTenantId !== tenantId) return;
       console.error('Error fetching team data:', error);
       setMessage({ type: 'error', text: 'Failed to load team data' });
     } finally {
-      setLoading(false);
+      if (requestId === fetchRequestId.current && requestedTenantId === tenantId) setLoading(false);
     }
   };
 
@@ -89,19 +111,26 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
 
   const handleSendInvitation = async () => {
     if (!inviteEmail || !tenantId) { setMessage({ type: 'error', text: 'Please enter an email address' }); return; }
+    const requestId = ++mutationRequestId.current;
+    const requestedTenantId = tenantId;
     setProcessing(true); setMessage(null);
     try {
       const { data, error } = await supabase.functions.invoke('team-members', {
-        body: { action: 'invite', tenant_id: tenantId, email: inviteEmail, role: inviteRole === 'admin' ? 'admin' : 'agent', redirect_origin: window.location.origin }
+        body: { action: 'invite', tenant_id: requestedTenantId, email: inviteEmail, role: inviteRole === 'admin' ? 'admin' : 'agent', redirect_origin: window.location.origin }
       });
+      if (requestId !== mutationRequestId.current || requestedTenantId !== tenantId) return;
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       setMessage({ type: 'success', text: data?.invited ? 'Invitation sent successfully' : 'Teammate added successfully' });
       setShowInviteModal(false); setInviteEmail(''); setInviteRole('editor');
       void fetchTeamData();
     } catch (error) {
-      setMessage({ type: 'error', text: (error as Error).message || 'Failed to send invitation' });
-    } finally { setProcessing(false); }
+      if (requestId === mutationRequestId.current && requestedTenantId === tenantId) {
+        setMessage({ type: 'error', text: (error as Error).message || 'Failed to send invitation' });
+      }
+    } finally {
+      if (requestId === mutationRequestId.current) setProcessing(false);
+    }
   };
 
   const handleUnsupportedAction = () => {
