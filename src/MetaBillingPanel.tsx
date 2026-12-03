@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, CreditCard, RefreshCw } from "lucide-react";
 import { supabase } from "./lib/supabase";
 
@@ -39,14 +39,24 @@ export function MetaBillingPanel({ tenantId, canManage }: { tenantId: string; ca
   const [data, setData] = useState<MetaBillingResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    requestIdRef.current += 1;
+    setData(null);
+    setError("");
+    setLoading(false);
+  }, [tenantId, canManage]);
 
   const refresh = useCallback(async () => {
     if (!supabase || !canManage || loading) return;
+    const requestId = ++requestIdRef.current;
+    const requestedTenantId = tenantId;
     setLoading(true);
     setError("");
     try {
       const { data: result, error: invokeError } = await supabase.functions.invoke("meta-billing-status", {
-        body: { tenant_id: tenantId },
+        body: { tenant_id: requestedTenantId },
       });
       if (invokeError) {
         let detail = invokeError.message || "Meta billing information could not be checked.";
@@ -62,11 +72,14 @@ export function MetaBillingPanel({ tenantId, canManage }: { tenantId: string; ca
       if (!result?.ok || !result?.account || !result?.balance) {
         throw new Error(typeof result?.error === "string" ? result.error : "Meta returned an incomplete billing response. No balance has been assumed.");
       }
+      if (requestId !== requestIdRef.current || requestedTenantId !== tenantId) return;
       setData(result as MetaBillingResponse);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Meta billing information could not be checked.");
+      if (requestId === requestIdRef.current && requestedTenantId === tenantId) {
+        setError(cause instanceof Error ? cause.message : "Meta billing information could not be checked.");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }, [tenantId, canManage, loading]);
 
