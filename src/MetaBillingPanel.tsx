@@ -15,6 +15,16 @@ type MetaBillingResponse = {
     marketing_messages_lite_api_status: string | null;
     marketing_messages_onboarding_status: string | null;
   };
+  spend: {
+    status: "available" | "no_data" | "cost_unavailable" | "unavailable";
+    period_start: string;
+    period_end: string;
+    currency: string | null;
+    approximate: true;
+    total_cost: number | null;
+    delivered_volume: number | null;
+    message: string;
+  };
   balance: { available: false; status: "not_exposed_by_graph_api"; message: string };
   billing_model: { value: null; status: "not_reported"; message: string };
   notice: string;
@@ -78,10 +88,11 @@ export function MetaBillingPanel({ tenantId, canManage }: { tenantId: string; ca
         <div className="field"><span className="field-label">Payment configurations</span><strong>{data.account.payment_configurations_status === "available" ? String(data.account.payment_configurations_count ?? 0) + " returned" : "Unavailable"}</strong><small className="muted small">Meta Graph API response</small></div>
         <div className="field"><span className="field-label">Marketing Messages Lite</span><strong>{readableStatus(data.account.marketing_messages_lite_api_status)}</strong></div>
         <div className="field"><span className="field-label">Messaging-account onboarding</span><strong>{readableStatus(data.account.marketing_messages_onboarding_status)}</strong></div>
+        <div className="field"><span className="field-label">Estimated Meta charges this month</span><strong>{data.spend.status === "available" && data.spend.total_cost !== null ? (() => { try { return new Intl.NumberFormat("en", { style: "currency", currency: data.spend.currency || "USD" }).format(data.spend.total_cost); } catch { return (data.spend.currency || "") + " " + data.spend.total_cost.toFixed(2); } })() : data.spend.status === "no_data" ? "No pricing rows" : "Unavailable from Meta"}</strong><small className="muted small">{data.spend.delivered_volume === null ? "Message volume not returned" : data.spend.delivered_volume.toLocaleString() + " delivered message(s)"} · approximate pricing analytics</small></div>
         <div className="field"><span className="field-label">Available Meta balance</span><strong>Not available from this API</strong><small className="muted small">No balance value is inferred or shown as zero.</small></div>
       </div>
       <div className="privacy-note"><CheckCircle2 size={17}/><div><strong>Meta account check completed</strong><p>{data.notice}</p><small className="muted small">Checked {new Date(data.checked_at).toLocaleString()}</small></div></div>
-      <p className="muted small">{data.balance.message} {data.billing_model.message} For actual charges, payments, top-ups or invoices, open the business's Meta Business Suite billing area.</p>
+      <p className="muted small">{data.spend.message} {data.balance.message} {data.billing_model.message} Pricing analytics are estimates, not a receipt or proof of payment. For actual payments, top-ups or invoices, open the business's Meta Business Suite billing area.</p>
     </>}
   </section>;
 }
