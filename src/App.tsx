@@ -696,6 +696,7 @@ export default function App() {
 
     const expireIfIdle = () => {
       if (expired) return;
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
       const remaining = idleTimeoutMs - (Date.now() - lastActivity);
       if (remaining <= 0) {
         expired = true;
