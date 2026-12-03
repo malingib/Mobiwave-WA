@@ -818,7 +818,33 @@ export default function App() {
     // there is nothing to clear. Only an actual workspace switch resets state.
     // Only a genuine switch between two real workspaces resets the view state.
     if (!previous || !tenantId || previous === tenantId) return;
-    setNewApiKey(""); setNewWebhookSecret(""); setMetaWebhookToken(""); setMetaAppSecret(""); setMetaAppSecretSaved(false); setContactPage(0); setContactSearch(""); setCampaignSearch(""); setCampaignRecipientsPage(0); setConsentTarget(""); setSearchContactHistory(null); setSelectedConversation(""); setConversationLimit(100); setConversationHasMore(false); setConversations([]); setMessages([]); setDailyMessages([]); setSelectedCampaign(null); setCampaignCounts(null); setCampaignFailures([]);
+    // Invalidate outstanding reads before clearing tenant-scoped state. This
+    // prevents a slow response from the previous workspace repopulating the UI.
+    contactsRequestId.current++;
+    workspaceRequestId.current++;
+    inboxRequestId.current++;
+    notificationRequestId.current++;
+    messageRequestId.current++;
+    overviewRequestId.current++;
+    uploadXhrRef.current?.abort();
+    clearWorkspaceUiState();
+    setNotice("");
+    setTenantPlan(null);
+    setTenantPlanLoading(true);
+    setMetaAllowance(null);
+    setContacts([]); setContactsLoading(false); setTotalContacts(0); setContactPage(0); setContactHasMore(false);
+    setTemplates([]); setCampaigns([]); setConversations([]); setTeamMembers([]); setMessages([]);
+    setDailyMessages([]); setOverviewMetrics(null); setOverviewMetricsError("");
+    setSelectedCampaign(null); setCampaignCounts(null); setCampaignCountsLoading(false); setCampaignCountsError(""); setCampaignFailures([]);
+    setSelectedConversation(""); setConversationLimit(100); setConversationHasMore(false); setMessageHasMore(false); setLoadingOlderMessages(false);
+    setContactSearch(""); setDebouncedContactSearch(""); setCampaignSearch(""); setDebouncedCampaignSearch(""); setCampaignRecipientsPage(0);
+    setCampaignContacts([]); setCampaignTemplate(""); setCampaignVariableValues({}); setCampaignScheduledAt(""); setCampaignName("");
+    setConsentTarget(""); setConsentRecordSource(""); setSearchContactHistory(null);
+    setReplyText(""); setSelectedFile(null); setUploadedMediaId(""); setUploadedMediaToken(""); setUploadProgress(null); setPendingSendKey(null); setComposerMode("reply");
+    setMetaPhoneId(""); setMetaWabaId(""); setMetaWabaTimezone("Africa/Nairobi"); setMetaStatus(null);
+    setMetaToken(""); setMetaAppSecret(""); setMetaAppSecretSaved(false); setMetaTokenSaved(false); setMetaWebhookToken("");
+    setApiKeys([]); setNewApiKey(""); setNewApiKeyClientId(""); setWebhooks([]); setWebhookDeliveries([]); setNewWebhookSecret("");
+    setNotifications([]); setNotificationUnread(0);
   }, [tenantId]);
   useEffect(() => {
     let current = true;
