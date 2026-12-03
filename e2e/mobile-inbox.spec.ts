@@ -498,3 +498,44 @@ test("restored tier-enabled inbox waits for plan verification without redirectin
   await expect(page.locator('textarea[aria-label="Message reply"]')).toBeVisible({ timeout: 10000 });
   await expect(page).toHaveURL(/\/dashboard\/inbox$/);
 });
+
+test("late campaign counts cannot replace the campaign currently selected", async ({ page }) => {
+  let releaseFirstCampaign!: () => void;
+  const firstCampaignGate = new Promise<void>((resolve) => { releaseFirstCampaign = resolve; });
+  let firstCampaignStarted!: () => void;
+  const firstCampaignStartedGate = new Promise<void>((resolve) => { firstCampaignStarted = resolve; });
+
+  await page.route("**/rest/v1/campaigns**", async (route) => {
+    if (route.request().method() === "OPTIONS") return json(route, {});
+    return json(route, [
+      { id: "campaign-a", name: "First campaign", status: "draft", created_at: "2026-11-01T10:00:00.000Z", template_id: null },
+      { id: "campaign-b", name: "Second campaign", status: "draft", created_at: "2026-11-02T10:00:00.000Z", template_id: null },
+    ]);
+  });
+  await page.route("**/rest/v1/campaign_recipients**", async (route) => {
+    if (route.request().method() === "OPTIONS") return json(route, {});
+    const url = new URL(route.request().url());
+    const campaignFilter = url.searchParams.get("campaign_id") ?? "";
+    if (campaignFilter.includes("campaign-a")) {
+      firstCampaignStarted();
+      await firstCampaignGate;
+      return route.fulfill({ status: 200, headers: { "content-type": "application/json", "content-range": "0-0/11" }, body: "[]" });
+    }
+    return route.fulfill({ status: 200, headers: { "content-type": "application/json", "content-range": "0-0/22" }, body: "[]" });
+  });
+
+  await signIn(page);
+  await openView(page, "Campaigns");
+  await page.getByRole("button", { name: "Details" }).filter({ has: page.locator("..").getByText("First campaign") }).click();
+  await firstCampaignStartedGate;
+
+  await page.getByRole("button", { name: "Close campaign details" }).click();
+  const secondCampaignRow = page.locator(".campaign-row").filter({ hasText: "Second campaign" });
+  await secondCampaignRow.getByRole("button", { name: "Details" }).click();
+  const recipientStat = page.locator(".campaign-detail-stat").filter({ hasText: "Recipients" });
+  await expect(recipientStat).toContainText("22");
+
+  releaseFirstCampaign();
+  await expect(recipientStat).toContainText("22");
+  await expect(page.getByRole("heading", { name: "Second campaign" })).toBeVisible();
+});
