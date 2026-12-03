@@ -201,6 +201,8 @@ async function signIn(page: Page) {
   await expect(page.getByRole("heading", { name: "Your messaging at a glance", exact: true })).toBeVisible();
   await expect(page.locator('#primary-navigation [aria-current="page"]')).toHaveAttribute("aria-label", "Overview");
   await expect(page.locator(".page-crumbs").getByText("Demo Business")).toBeVisible();
+  // Tier-restricted navigation remains locked until the plan RPC has resolved.
+  await expect(page.locator('#primary-navigation button[aria-label="Campaigns"]')).toHaveAttribute("aria-disabled", "false");
 }
 
 /* Opens a dashboard view from either the desktop sidebar or the mobile drawer. */
