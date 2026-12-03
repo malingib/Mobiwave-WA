@@ -287,7 +287,7 @@ test("client dashboard locks tier-restricted navigation when plan lookup fails",
 
   const campaigns = page.locator("#primary-navigation").getByRole("button", { name: "Campaigns" });
   await expect(campaigns).toHaveAttribute("aria-disabled", "true");
-  await expect(campaigns).toHaveAttribute("title", /not included in this active tier/i);
+  await expect(campaigns).toHaveAttribute("title", /plan access could not be verified/i);
 });
 
 test("late tenant profile refresh cannot replace the newly selected workspace", async ({ page }) => {
