@@ -498,6 +498,7 @@ export default function App() {
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [campaignCounts, setCampaignCounts] = useState<{ total: number; queued: number; sending: number; sent: number; delivered: number; read: number; failed: number; unknown: number; skipped: number } | null>(null);
   const [campaignCountsLoading, setCampaignCountsLoading] = useState(false);
+  const campaignDetailRequestId = useRef(0);
   const [campaignCountsError, setCampaignCountsError] = useState("");
   const [campaignFailures, setCampaignFailures] = useState<CampaignFailure[]>([]);
   const [dailyMessages, setDailyMessages] = useState<DailyMessagePoint[]>([]);
@@ -827,6 +828,7 @@ export default function App() {
     notificationRequestId.current++;
     messageRequestId.current++;
     overviewRequestId.current++;
+    campaignDetailRequestId.current++;
     uploadXhrRef.current?.abort();
     // Preserve the newly selected tenant while clearing prior-tenant UI
     // selections. Removing the whole key here would lose the workspace choice
@@ -1699,16 +1701,18 @@ export default function App() {
     if (selectedCampaign?.id === campaignId) void openCampaign({ ...selectedCampaign, status: String(data.status) });
   }
   async function openCampaign(campaign: Campaign) {
+    const requestId = ++campaignDetailRequestId.current;
     setSelectedCampaign(campaign);
     setCampaignCounts(null);
     setCampaignFailures([]);
     setCampaignCountsError("");
-    if (!supabase || !tenantId) return;
+    if (!supabase || !tenantId) { setCampaignCountsLoading(false); return; }
     const client = supabase;
+    const requestedTenantId = tenantId;
     setCampaignCountsLoading(true);
-    const baseCount = () => client.from("campaign_recipients").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("campaign_id", campaign.id);
+    const baseCount = () => client.from("campaign_recipients").select("id", { count: "exact", head: true }).eq("tenant_id", requestedTenantId).eq("campaign_id", campaign.id);
     try {
-      const [total, queued, sending, sent, delivered, read, failed, unknown, skipped, failures] = await Promise.all([
+      const [total, queued, sending, sent, delivered, read, failed, unknown, skipped, failures] = await withTimeout(Promise.all([
         baseCount(),
         baseCount().eq("status", "queued"),
         baseCount().eq("status", "sending"),
@@ -1720,9 +1724,10 @@ export default function App() {
         baseCount().eq("status", "skipped"),
         client.from("campaign_recipients")
           .select("id,error_code,error_detail,contacts!campaign_recipients_contact_same_tenant_fk(display_name,phone_e164)")
-          .eq("tenant_id", tenantId).eq("campaign_id", campaign.id).in("status", ["failed", "outcome_unknown"])
+          .eq("tenant_id", requestedTenantId).eq("campaign_id", campaign.id).in("status", ["failed", "outcome_unknown"])
           .order("updated_at", { ascending: false }).limit(5),
-      ]);
+      ]), "Loading campaign details");
+      if (requestId !== campaignDetailRequestId.current) return;
       const queryError = [total, queued, sending, sent, delivered, read, failed, unknown, skipped, failures].find((result) => result.error)?.error;
       if (queryError) {
         // A failed count must not masquerade as "no recipients queued".
@@ -1736,10 +1741,11 @@ export default function App() {
       });
       setCampaignFailures((failures.data ?? []) as CampaignFailure[]);
     } catch (cause) {
+      if (requestId !== campaignDetailRequestId.current) return;
       console.error("MobiWave WA campaign detail load failed:", cause);
       setCampaignCountsError(cause instanceof Error ? cause.message : "Recipient counts could not be loaded. Close and reopen this campaign to retry.");
     } finally {
-      setCampaignCountsLoading(false);
+      if (requestId === campaignDetailRequestId.current) setCampaignCountsLoading(false);
     }
   }
   async function sendReply(event: FormEvent) {
