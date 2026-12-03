@@ -685,6 +685,54 @@ export default function App() {
       window.removeEventListener("unhandledrejection", onRejection);
     };
   }, [applyAuthState, navigate]);
+  // End inactive browser sessions after 30 minutes. Server-side token expiry and
+  // refresh-token controls remain configured separately in Supabase Auth.
+  useEffect(() => {
+    if (!supabase || !session?.user?.id) return;
+    const idleTimeoutMs = 30 * 60 * 1000;
+    let lastActivity = Date.now();
+    let timeoutId: number | undefined;
+    let expired = false;
+
+    const expireIfIdle = () => {
+      if (expired) return;
+      const remaining = idleTimeoutMs - (Date.now() - lastActivity);
+      if (remaining <= 0) {
+        expired = true;
+        void supabase.auth.signOut({ scope: "local" }).then(({ error }) => {
+          if (error) console.error("Automatic idle sign-out failed:", error);
+        });
+        setNotice("You were signed out after 30 minutes of inactivity. Sign in again to continue.");
+        return;
+      }
+      timeoutId = window.setTimeout(expireIfIdle, remaining);
+    };
+    const recordActivity = () => {
+      if (expired) return;
+      lastActivity = Date.now();
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(expireIfIdle, idleTimeoutMs);
+    };
+    const checkOnReturn = () => {
+      if (document.visibilityState !== "visible") return;
+      expireIfIdle();
+    };
+
+    timeoutId = window.setTimeout(expireIfIdle, idleTimeoutMs);
+    window.addEventListener("pointerdown", recordActivity, { passive: true });
+    window.addEventListener("keydown", recordActivity);
+    window.addEventListener("touchstart", recordActivity, { passive: true });
+    window.addEventListener("scroll", recordActivity, { passive: true });
+    document.addEventListener("visibilitychange", checkOnReturn);
+    return () => {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      window.removeEventListener("pointerdown", recordActivity);
+      window.removeEventListener("keydown", recordActivity);
+      window.removeEventListener("touchstart", recordActivity);
+      window.removeEventListener("scroll", recordActivity);
+      document.removeEventListener("visibilitychange", checkOnReturn);
+    };
+  }, [session?.user?.id]);
   useEffect(() => {
     setForcePasswordSetup(Boolean(user?.user_metadata?.signup_pending));
   }, [user?.id, user?.user_metadata?.signup_pending]);
