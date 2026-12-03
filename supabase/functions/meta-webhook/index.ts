@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { decryptToken, verifyMetaSignature } from "../_shared/meta.ts";
 import { emitWebhook } from "../_shared/customer-webhooks.ts";
+import { campaignRecipientPreviousStates } from "../_shared/campaign-recipient-status.ts";
 import { corsHeaders, json, readRequestText } from "../_shared/cors.ts";
 
 const GRAPH_VERSION = Deno.env.get("META_GRAPH_VERSION") || "v23.0";
@@ -274,19 +275,13 @@ Deno.serve(async (request) => {
         const providerTimestamp = status.timestamp ? new Date(Number(status.timestamp) * 1000).toISOString() : null;
         // Keep campaign-recipient reporting in step with Meta delivery events.
         // Only advance from earlier states so out-of-order webhook events cannot regress a recipient.
-        const previousStates: Record<string, string[]> = {
-          sent: ["accepted"],
-          delivered: ["accepted", "sent"],
-          read: ["accepted", "sent", "delivered"],
-          failed: ["accepted", "sent"],
-        };
         const recipientPatch: Record<string, unknown> = { status: mapped, updated_at: new Date().toISOString() };
         if (mapped === "sent") recipientPatch.sent_at = providerTimestamp ?? new Date().toISOString();
         if (mapped === "delivered") recipientPatch.delivered_at = providerTimestamp ?? new Date().toISOString();
         if (mapped === "read") recipientPatch.read_at = providerTimestamp ?? new Date().toISOString();
         const { error: campaignRecipientError } = await admin.from("campaign_recipients")
           .update(recipientPatch).eq("tenant_id", tenantId).eq("meta_message_id", metaId)
-          .in("status", previousStates[mapped]);
+          .in("status", campaignRecipientPreviousStates(mapped));
         if (campaignRecipientError) throw campaignRecipientError;
         const statusEventKey = await sha256(JSON.stringify({ tenantId, metaId, status: mapped, timestamp: status.timestamp ?? null, errors: status.errors ?? [] }));
         const firstError = Array.isArray(status.errors) ? status.errors[0] : null;
