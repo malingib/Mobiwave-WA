@@ -105,7 +105,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
     await handleSendInvitation(newMemberEmail, newMemberRole);
   };
 
-  const handleSendInvitation = async (email = inviteEmail, role = inviteRole) => {
+  const handleSendInvitation = async (email: string = inviteEmail, role: 'admin' | 'editor' | 'viewer' = inviteRole) => {
     if (!email || !tenantId) { setMessage({ type: 'error', text: 'Please enter an email address' }); return; }
     const requestId = ++mutationRequestId.current;
     const requestedTenantId = tenantId;
