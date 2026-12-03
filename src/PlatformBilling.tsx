@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Banknote, Building2, Check, ChevronRight, CircleDollarSign, CreditCard, FileText, LoaderCircle, Mail, Pencil, Plus, Printer, Receipt, RefreshCw, Save, ShieldCheck, X } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import { Empty, KpiCard, Modal, useConfirm } from "./components/ui";
@@ -97,11 +97,19 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
   const [paymentReference, setPaymentReference] = useState("");
   const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null);
 
+  const loadRequestRef = useRef(0);
   const load = useCallback(async () => {
-    if (!supabase) { setError("Supabase is not configured for this deployment."); setLoading(false); return; }
-    setLoading(true); setError("");
+    const requestId = ++loadRequestRef.current;
+    if (!supabase) {
+      setError("Supabase is not configured for this deployment.");
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError("");
     try {
       const { data: response, error: rpcError } = await supabase.rpc("platform_billing_data");
+      if (requestId !== loadRequestRef.current) return;
       if (rpcError) {
         setError(rpcError.message);
         setData(emptyData);
@@ -117,9 +125,10 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
         setData(response as unknown as BillingData);
       }
     } catch (error) {
+      if (requestId !== loadRequestRef.current) return;
       setError(error instanceof Error ? error.message : "Billing records could not be loaded.");
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestRef.current) setLoading(false);
     }
   }, []);
 
@@ -148,7 +157,10 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
     }
   };
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => { loadRequestRef.current += 1; };
+  }, [load]);
 
   useEffect(() => {
     if (!initialCustomerId || loading) return;
