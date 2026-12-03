@@ -2,6 +2,7 @@ import { checkTenantFeature, checkSendAccess, requireUser, requireTenantRole, in
 import { corsHeaders, json, errorMessage, readRequestJson } from "../_shared/cors.ts";
 import { emitWebhook } from "../_shared/customer-webhooks.ts";
 import { mostAdvancedMetaStatus } from "../_shared/meta-status.ts";
+import { nextCampaignStatus } from "../_shared/campaign-launch-policy.ts";
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -236,7 +237,7 @@ Deno.serve(async (request) => {
     const remaining = (queued ?? 0) + (sending ?? 0);
     // Pause immediately when the subscribed monthly allowance is exhausted.
     // Keep queued recipients intact so the workspace can resume after renewal.
-    const proposedStatus = quotaExhausted ? "paused" : remaining > 0 ? "running" : failedRecipients > 0 ? "failed" : "completed";
+    const proposedStatus = nextCampaignStatus({ quotaExhausted, remaining, failedRecipients });
     const { data: finalized, error: finalizationError } = await admin.from("campaigns").update({ status: proposedStatus, finished_at: ["running", "paused"].includes(proposedStatus) ? null : new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", campaignId).eq("tenant_id", tenantId).eq("status", "running").select("status").maybeSingle();
     if (finalizationError) throw finalizationError;
     const { data: current, error: currentError } = finalized ? { data: finalized, error: null } : await admin.from("campaigns").select("status").eq("tenant_id", tenantId).eq("id", campaignId).maybeSingle();
