@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
@@ -70,6 +70,11 @@ export default function Overview({
     try { return localStorage.getItem(onboardingDismissKey) !== "true"; }
     catch { return true; }
   });
+
+  useEffect(() => {
+    try { setShowOnboarding(localStorage.getItem(onboardingDismissKey) !== "true"); }
+    catch { setShowOnboarding(true); }
+  }, [onboardingDismissKey]);
 
   const stats = useMemo(() => {
     const open = metrics?.conversations.open ?? 0;
