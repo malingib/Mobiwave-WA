@@ -494,7 +494,7 @@ export default function App() {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
-  const [campaignCounts, setCampaignCounts] = useState<{ total: number; queued: number; failed: number } | null>(null);
+  const [campaignCounts, setCampaignCounts] = useState<{ total: number; queued: number; sending: number; sent: number; delivered: number; read: number; failed: number; unknown: number; skipped: number } | null>(null);
   const [campaignCountsLoading, setCampaignCountsLoading] = useState(false);
   const [campaignCountsError, setCampaignCountsError] = useState("");
   const [campaignFailures, setCampaignFailures] = useState<CampaignFailure[]>([]);
@@ -1660,22 +1660,32 @@ export default function App() {
     setCampaignCountsLoading(true);
     const baseCount = () => client.from("campaign_recipients").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("campaign_id", campaign.id);
     try {
-      const [total, queued, needsReview, failures] = await Promise.all([
+      const [total, queued, sending, sent, delivered, read, failed, unknown, skipped, failures] = await Promise.all([
         baseCount(),
         baseCount().eq("status", "queued"),
-        baseCount().in("status", ["failed", "outcome_unknown"]),
+        baseCount().eq("status", "sending"),
+        baseCount().in("status", ["sent", "delivered", "read"]),
+        baseCount().in("status", ["delivered", "read"]),
+        baseCount().eq("status", "read"),
+        baseCount().eq("status", "failed"),
+        baseCount().eq("status", "outcome_unknown"),
+        baseCount().eq("status", "skipped"),
         client.from("campaign_recipients")
           .select("id,error_code,error_detail,contacts!campaign_recipients_contact_same_tenant_fk(display_name,phone_e164)")
           .eq("tenant_id", tenantId).eq("campaign_id", campaign.id).in("status", ["failed", "outcome_unknown"])
           .order("updated_at", { ascending: false }).limit(5),
       ]);
-      const queryError = total.error ?? queued.error ?? needsReview.error ?? failures.error;
+      const queryError = [total, queued, sending, sent, delivered, read, failed, unknown, skipped, failures].find((result) => result.error)?.error;
       if (queryError) {
         // A failed count must not masquerade as "no recipients queued".
         setCampaignCountsError("Recipient counts could not be loaded: " + queryError.message);
         return;
       }
-      setCampaignCounts({ total: total.count ?? 0, queued: queued.count ?? 0, failed: needsReview.count ?? 0 });
+      setCampaignCounts({
+        total: total.count ?? 0, queued: queued.count ?? 0, sending: sending.count ?? 0,
+        sent: sent.count ?? 0, delivered: delivered.count ?? 0, read: read.count ?? 0,
+        failed: failed.count ?? 0, unknown: unknown.count ?? 0, skipped: skipped.count ?? 0,
+      });
       setCampaignFailures((failures.data ?? []) as CampaignFailure[]);
     } catch (cause) {
       console.error("MobiWave WA campaign detail load failed:", cause);
@@ -2621,8 +2631,14 @@ Content-Type: application/json
             <div className="campaign-detail-stats">
               {[
                 ["Recipients", campaignCountsLoading ? "…" : String(campaignCounts?.total ?? 0)],
+                ["Sent", campaignCountsLoading ? "…" : String(campaignCounts?.sent ?? 0)],
+                ["Delivered", campaignCountsLoading ? "…" : String(campaignCounts?.delivered ?? 0)],
+                ["Read", campaignCountsLoading ? "…" : String(campaignCounts?.read ?? 0)],
                 ["Queued", campaignCountsLoading ? "…" : String(campaignCounts?.queued ?? 0)],
-                ["Needs review", campaignCountsLoading ? "…" : String(campaignCounts?.failed ?? 0)],
+                ["Sending", campaignCountsLoading ? "…" : String(campaignCounts?.sending ?? 0)],
+                ["Failed", campaignCountsLoading ? "…" : String(campaignCounts?.failed ?? 0)],
+                ["Unknown outcome", campaignCountsLoading ? "…" : String(campaignCounts?.unknown ?? 0)],
+                ["Skipped", campaignCountsLoading ? "…" : String(campaignCounts?.skipped ?? 0)],
               ].map(([label, value]) => (
                 <div className="campaign-detail-stat" key={label}><span>{label}</span><strong>{value}</strong></div>
               ))}
@@ -2645,7 +2661,7 @@ Content-Type: application/json
                 <div className="safety-row done"><span className="safety-mark"><Check size={13}/></span><div><strong>Unknown outcomes held</strong><small>Unconfirmed sends stay in review and are never retried automatically.</small></div></div>
               </div>
             </div>
-            {campaignCounts && campaignCounts.failed > 0 && (
+            {campaignCounts && (campaignCounts.failed > 0 || campaignCounts.unknown > 0) && (
               <div className="campaign-detail-section">
                 <div className="section-header">
                   <div>
@@ -2669,7 +2685,7 @@ Content-Type: application/json
                     ))}
                   </div>
                 ) : (
-                  <div className="inline-notice" role="status">This campaign has {campaignCounts.failed} recipient(s) that failed or have an uncertain outcome. Check WhatsApp before re-queueing.</div>
+                  <div className="inline-notice" role="status">This campaign has {campaignCounts.failed + campaignCounts.unknown} recipient(s) that failed or have an uncertain outcome. Check WhatsApp before re-queueing.</div>
                 )}
               </div>
             )}
