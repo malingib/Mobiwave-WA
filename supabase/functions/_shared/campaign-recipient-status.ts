@@ -1,5 +1,9 @@
 export type CampaignDeliveryStatus = "sent" | "delivered" | "read" | "failed";
 
+export function isCampaignDeliveryStatus(value: string): value is CampaignDeliveryStatus {
+  return value === "sent" || value === "delivered" || value === "read" || value === "failed";
+}
+
 const PREVIOUS_STATES: Record<CampaignDeliveryStatus, string[]> = {
   sent: ["accepted"],
   delivered: ["accepted", "sent"],
