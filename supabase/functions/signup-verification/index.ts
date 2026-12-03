@@ -14,7 +14,7 @@ async function readRequestJson(request: Request, maxBytes: number): Promise<any>
   if (!raw.trim()) throw new Error("Request body is required.");
   return JSON.parse(raw);
 }
-async function requireUser(request: Request): Promise<{ userId: string; admin: ReturnType<typeof createClient> }> {
+async function requireUser(request: Request): Promise<{ userId: string; admin: ReturnType<typeof createClient<any>> }> {
   const authorization = request.headers.get("Authorization");
   const url = env("SUPABASE_URL");
   const anonKey = env("SUPABASE_ANON_KEY");
