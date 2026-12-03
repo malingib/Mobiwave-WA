@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
@@ -204,6 +204,8 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<PlatformTenant | null>(null);
+  const selectedTenantIdRef = useRef<string | null>(null);
+  selectedTenantIdRef.current = selected?.tenant_id ?? null;
   const [billingTenantId, setBillingTenantId] = useState<string | null>(null);
   const [detail, setDetail] = useState<TenantDetail | null>(null);
   const [detailError, setDetailError] = useState("");
@@ -257,7 +259,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
     if (rpcError) throw rpcError;
     const parsed = asObject<TenantDetail>(data);
     if (!parsed) throw new Error("The updated workspace details could not be loaded.");
-    setDetail(parsed);
+    if (selectedTenantIdRef.current === tenantId) setDetail(parsed);
     return parsed;
   }, []);
 
@@ -278,12 +280,14 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
         p_contact_phone: profileDraft.contactPhone.trim() || null,
       }), "Saving tenant profile");
       if (saveError) throw saveError;
-      const refreshed = await refreshTenantDetail(selected.tenant_id);
-      setSelected((current) => current ? { ...current, name: refreshed.tenant.name } : current);
+      const tenantId = selected.tenant_id;
+      const refreshed = await refreshTenantDetail(tenantId);
+      if (selectedTenantIdRef.current !== tenantId) return;
+      setSelected((current) => current?.tenant_id === tenantId ? { ...current, name: refreshed.tenant.name } : current);
       setProfileSuccess("Company profile saved.");
       void load();
     } catch (cause) {
-      setProfileError(cause instanceof Error ? cause.message : "The tenant profile could not be saved.");
+      if (selectedTenantIdRef.current === selected.tenant_id) setProfileError(cause instanceof Error ? cause.message : "The tenant profile could not be saved.");
     } finally {
       setProfileSaving(false);
     }
@@ -304,9 +308,9 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
         : await withTimeout(supabase.rpc("platform_set_billing_exemption", { p_tenant_id: selected.tenant_id, p_exempt: nextValue }), "Updating billing exemption");
       if (result.error) throw result.error;
       await refreshTenantDetail(selected.tenant_id);
-      void load();
+      if (selectedTenantIdRef.current === selected.tenant_id) void load();
     } catch (cause) {
-      setAdminError(cause instanceof Error ? cause.message : "The " + action + " could not be updated.");
+      if (selectedTenantIdRef.current === selected.tenant_id) setAdminError(cause instanceof Error ? cause.message : "The " + action + " could not be updated.");
     } finally {
       setAdminSaving(false);
     }
