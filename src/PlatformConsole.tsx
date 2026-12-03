@@ -901,7 +901,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
               {([
                 ["overview", "Overview"],
                 ["integration", "Integrations"],
-                ...(canManage ? [["billing", "Billing"] as const] : []),
+                ...(canManage ? [["profile", "Company profile"] as const, ["billing", "Billing"] as const, ["admin", "Administration"] as const] : []),
                 ["activity", "Activity"],
               ] as const).map(([tab, label]) => (
                 <button
@@ -929,8 +929,80 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                     <div className="platform-detail-kv"><span>Workspace</span><strong>{detail.tenant.name}</strong></div>
                     <div className="platform-detail-kv"><span>Workspace slug</span><strong>{detail.tenant.slug}</strong></div>
                     <div className="platform-detail-kv"><span>Created</span><strong>{formatDate(detail.tenant.created_at)}</strong></div>
+                    <div className="platform-detail-kv"><span>Company</span><strong>{detail.tenant.company_name || "Not recorded"}</strong></div>
+                    <div className="platform-detail-kv"><span>Business type / country</span><strong>{detail.tenant.business_type || "Not set"} · {detail.tenant.country_code || "Not set"}</strong></div>
                     <div className="platform-detail-kv"><span>Last message activity</span><strong>{relativeTime(detail.counts.last_message_at)}</strong></div>
                     <div className="platform-detail-kv"><span>WhatsApp status</span><strong>{detail.integration.connected ? "Connected and verified" : detail.integration.verified ? "Verified, disabled" : "Not connected"}</strong></div>
+                  </section>
+                )}
+                {detailTab === "profile" && canManage && profileDraft && (
+                  <form className="platform-detail-section platform-profile-form" onSubmit={saveTenantProfile}>
+                    <h3>Company profile</h3>
+                    <p className="platform-detail-help">Update the workspace and company contact details. The workspace URL slug is intentionally immutable to protect existing links.</p>
+                    <label>Workspace name
+                      <input required minLength={1} maxLength={160} value={profileDraft.name} onChange={(event) => setProfileDraft((current) => current ? { ...current, name: event.target.value } : current)} />
+                    </label>
+                    <label>Legal / company name
+                      <input maxLength={160} value={profileDraft.companyName} onChange={(event) => setProfileDraft((current) => current ? { ...current, companyName: event.target.value } : current)} />
+                    </label>
+                    <div className="platform-profile-grid">
+                      <label>Business type
+                        <select value={profileDraft.businessType} onChange={(event) => setProfileDraft((current) => current ? { ...current, businessType: event.target.value } : current)}>
+                          <option value="">Not specified</option>
+                          <option value="business">Business</option>
+                          <option value="nonprofit">Non-profit</option>
+                          <option value="government">Government</option>
+                          <option value="education">Education</option>
+                          <option value="other">Other</option>
+                        </select>
+                      </label>
+                      <label>Country code
+                        <input maxLength={2} pattern="[A-Za-z]{2}" placeholder="KE" value={profileDraft.countryCode} onChange={(event) => setProfileDraft((current) => current ? { ...current, countryCode: event.target.value.toUpperCase() } : current)} />
+                      </label>
+                    </div>
+                    <label>Website
+                      <input type="url" maxLength={2048} placeholder="https://" value={profileDraft.website} onChange={(event) => setProfileDraft((current) => current ? { ...current, website: event.target.value } : current)} />
+                    </label>
+                    <label>Business contact phone
+                      <input type="tel" maxLength={32} value={profileDraft.contactPhone} onChange={(event) => setProfileDraft((current) => current ? { ...current, contactPhone: event.target.value } : current)} />
+                    </label>
+                    {profileError && <div className="inline-notice" role="alert">{profileError}</div>}
+                    {profileSuccess && <div className="inline-notice is-success" role="status">{profileSuccess}</div>}
+                    <div className="platform-profile-actions">
+                      <button type="submit" className="btn btn-primary" disabled={profileSaving}>
+                        {profileSaving ? "Saving…" : "Save company profile"}
+                      </button>
+                    </div>
+                  </form>
+                )}
+                {detailTab === "admin" && canManage && (
+                  <section className="platform-detail-section">
+                    <h3>Administrative controls</h3>
+                    <p className="platform-detail-help">These are MobiWave account designations. They do not change Meta billing, WhatsApp message balances, or the customer's WABA payment arrangements.</p>
+                    <div className="platform-admin-control">
+                      <div>
+                        <strong>Billing exemption</strong>
+                        <p>{detail.admin?.billing_exempt ? "MobiWave subscription invoices are exempt for this workspace." : "Normal MobiWave subscription billing applies."}</p>
+                      </div>
+                      <button type="button" className="btn btn-secondary" disabled={adminSaving} onClick={() => void updateTenantAdminFlag("billing_exempt", !detail.admin?.billing_exempt)}>
+                        {detail.admin?.billing_exempt ? "Remove exemption" : "Grant exemption"}
+                      </button>
+                    </div>
+                    <div className="platform-admin-control">
+                      <div>
+                        <strong>Demo account</strong>
+                        <p>{detail.admin?.is_demo ? "This workspace is designated as a demo account." : "This is not designated as a demo account."}</p>
+                      </div>
+                      <button type="button" className="btn btn-secondary" disabled={adminSaving} onClick={() => void updateTenantAdminFlag("demo", !detail.admin?.is_demo)}>
+                        {detail.admin?.is_demo ? "Remove demo designation" : "Mark as demo"}
+                      </button>
+                    </div>
+                    {adminError && <div className="inline-notice" role="alert">{adminError}</div>}
+                    <div className="platform-detail-kv">
+                      <span>Subscription lifecycle</span>
+                      <strong>{detail.plan?.status || "No subscription assigned"}</strong>
+                    </div>
+                    <p className="platform-detail-help">Subscription suspension remains separate from these account designations. No account-wide security lock is applied by these controls.</p>
                   </section>
                 )}
                 {detailTab === "integration" && (
