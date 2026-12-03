@@ -68,7 +68,9 @@ const today = () => new Intl.DateTimeFormat("en-CA", {
 }).format(new Date());
 const localDate = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" });
 
-export default function PlatformBilling() {
+type PlatformBillingProps = { initialCustomerId?: string | null; onInitialCustomerHandled?: () => void };
+
+export default function PlatformBilling({ initialCustomerId, onInitialCustomerHandled }: PlatformBillingProps) {
   const { confirm, confirmElement, prompt, promptElement } = useConfirm();
   const [data, setData] = useState<BillingData>(emptyData);
   const [loading, setLoading] = useState(true);
@@ -147,6 +149,16 @@ export default function PlatformBilling() {
   };
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    if (!initialCustomerId || loading) return;
+    const match = data.customers.find((item) => item.tenant_id === initialCustomerId);
+    if (match) {
+      setView("customers");
+      openCustomer(match);
+      onInitialCustomerHandled?.();
+    }
+  }, [initialCustomerId, loading, data.customers, onInitialCustomerHandled]);
 
   const customers = useMemo(() => {
     const term = search.trim().toLowerCase();
