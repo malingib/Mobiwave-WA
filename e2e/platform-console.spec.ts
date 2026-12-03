@@ -359,3 +359,27 @@ test("tenant detail dialog restores page scrolling and focus lifecycle when clos
   await expect.poll(() => page.locator("body").evaluate((body) => body.style.overflow)).toBe("");
   await expect(opener).toBeFocused();
 });
+
+
+test("nested discard confirmation keeps focus inside the topmost billing dialog", async ({ page }) => {
+  await mockPlatformBackend(page);
+  await signIn(page);
+
+  await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
+  await page.getByRole("tab", { name: "Billing" }).click();
+  await page.getByRole("button", { name: /Manage billing & plan/ }).click();
+  await expect(page.getByRole("heading", { name: "Acme Retail", exact: true })).toBeVisible();
+
+  await page.getByLabel("Legal / billing name *").fill("Acme Edited Ltd");
+  await page.getByRole("button", { name: "Close client account" }).click();
+
+  await expect(page.getByRole("heading", { name: "Discard unsaved changes?" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(2);
+  await page.getByRole("button", { name: "Continue editing" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(page.getByLabel("Legal / billing name *")).toHaveValue("Acme Edited Ltd");
+
+  await page.getByRole("button", { name: "Close client account" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
