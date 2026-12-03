@@ -208,6 +208,10 @@ export function LiveDot({ live }: { live: boolean }) {
   </span>;
 }
 
+// Only the topmost dialog may own keyboard and focus events. This allows
+// confirmation/prompt dialogs to be safely layered over an existing modal.
+const modalStack: symbol[] = [];
+
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -232,6 +236,7 @@ export function Modal({
   children: ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const modalIdRef = useRef(Symbol("modal"));
   // `onClose` is frequently an inline arrow from the caller (see useConfirm).
   // Keeping it in a ref stops the dialog effect from re-running on every
   // parent render, which otherwise steals focus from the prompt input.
@@ -241,6 +246,8 @@ export function Modal({
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const modalId = modalIdRef.current;
+    modalStack.push(modalId);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
@@ -252,6 +259,7 @@ export function Modal({
     focusable()[0]?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (modalStack[modalStack.length - 1] !== modalId) return;
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
@@ -276,6 +284,7 @@ export function Modal({
     // change, can move focus to <body>. Without this, Tab escapes into the
     // page behind the dialog.
     const onFocusIn = (event: FocusEvent) => {
+      if (modalStack[modalStack.length - 1] !== modalId) return;
       const target = event.target;
       if (target instanceof Node && panelRef.current && !panelRef.current.contains(target)) {
         focusable()[0]?.focus();
@@ -287,6 +296,8 @@ export function Modal({
     return () => {
       document.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("focusin", onFocusIn, true);
+      const stackIndex = modalStack.lastIndexOf(modalId);
+      if (stackIndex !== -1) modalStack.splice(stackIndex, 1);
       document.body.style.overflow = previousOverflow;
       opener?.focus?.();
     };
