@@ -4,7 +4,7 @@
 
 Start in Paystack **Test Mode**. MobiWave WA uses Paystack-hosted checkout for platform subscription invoices. The browser never receives a Paystack secret key and never supplies the payment amount. The checkout Edge Function calculates the outstanding invoice balance from the billing ledger.
 
-The workspace's own M-Pesa/Daraja configuration is unrelated and is not used to pay MobiWave subscription invoices. Do not add a workspace Till, shortcode, consumer key, or passkey to Paystack checkout metadata.
+The legacy M-Pesa/Daraja subscription-payment endpoint has been retired. MobiWave WA subscription invoices are paid through Paystack only. Do not add a workspace Till, shortcode, consumer key, or passkey to Paystack checkout metadata.
 
 ## Paystack dashboard
 
