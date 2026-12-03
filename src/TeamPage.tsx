@@ -24,7 +24,7 @@ interface TeamInvitation {
 }
 
 type TeamPageProps = { tenantId: string; role: string };
-const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
+const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: actorRole }) => {
   const [loading, setLoading] = useState(true);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [memberCount, setMemberCount] = useState(0);
@@ -131,12 +131,53 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
     }
   };
 
-  const handleUnsupportedAction = () => {
-    setMessage({ type: 'error', text: 'Role changes and member removal are handled by your workspace owner.' });
+  const handleUpdateRole = async () => {
+    if (!selectedMember || !tenantId) return;
+    const requestId = ++mutationRequestId.current;
+    const requestedTenantId = tenantId;
+    setProcessing(true);
+    setMessage(null);
+    try {
+      const { data, error } = await supabase.functions.invoke('team-members', {
+        body: { action: 'update_role', tenant_id: requestedTenantId, user_id: selectedMember.user_id, role: newMemberRole === 'admin' ? 'admin' : 'agent' },
+      });
+      if (requestId !== mutationRequestId.current || requestedTenantId !== tenantId) return;
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setShowRoleModal(false);
+      setSelectedMember(null);
+      setMessage({ type: 'success', text: 'Workspace role updated successfully.' });
+      void fetchTeamData();
+    } catch (error) {
+      if (requestId === mutationRequestId.current && requestedTenantId === tenantId) setMessage({ type: 'error', text: (error as Error).message || 'The workspace role could not be updated.' });
+    } finally {
+      if (requestId === mutationRequestId.current) setProcessing(false);
+    }
   };
 
-  const handleUpdateRole = handleUnsupportedAction;
-  const handleRemoveMember = handleUnsupportedAction;
+  const handleRemoveMember = async () => {
+    if (!selectedMember || !tenantId) return;
+    const requestId = ++mutationRequestId.current;
+    const requestedTenantId = tenantId;
+    setProcessing(true);
+    setMessage(null);
+    try {
+      const { data, error } = await supabase.functions.invoke('team-members', {
+        body: { action: 'remove', tenant_id: requestedTenantId, user_id: selectedMember.user_id },
+      });
+      if (requestId !== mutationRequestId.current || requestedTenantId !== tenantId) return;
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setShowRemoveModal(false);
+      setSelectedMember(null);
+      setMessage({ type: 'success', text: 'Team member access has been removed.' });
+      void fetchTeamData();
+    } catch (error) {
+      if (requestId === mutationRequestId.current && requestedTenantId === tenantId) setMessage({ type: 'error', text: (error as Error).message || 'The team member could not be removed.' });
+    } finally {
+      if (requestId === mutationRequestId.current) setProcessing(false);
+    }
+  };
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-KE', {
@@ -255,27 +296,22 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
                 <span>{rolePill(member.role)}</span>
                 <span className="muted small">{member.created_at ? formatDate(member.created_at) : '—'}</span>
                 <div className="row-actions">
-                  <button
-                    type="button"
-                    className="secondary-button compact"
-                    onClick={() => {
-                      setSelectedMember(member);
-                      setNewMemberRole(member.role as 'admin' | 'editor');
-                      setShowRoleModal(true);
-                    }}
-                  >
-                    Edit role
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-button compact btn-danger"
-                    onClick={() => {
-                      setSelectedMember(member);
-                      setShowRemoveModal(true);
-                    }}
-                  >
-                    Remove
-                  </button>
+                  {(['owner', 'admin'].includes(actorRole)) && (
+                    <>
+                      <button type="button" className="secondary-button compact"
+                        disabled={member.role === 'owner' || (actorRole !== 'owner' && member.role === 'admin')}
+                        title={member.role === 'owner' ? 'The workspace owner role is protected.' : actorRole !== 'owner' && member.role === 'admin' ? 'Only the workspace owner can change another administrator.' : undefined}
+                        onClick={() => { setSelectedMember(member); setNewMemberRole(member.role === 'admin' ? 'admin' : 'editor'); setShowRoleModal(true); }}>
+                        Edit role
+                      </button>
+                      <button type="button" className="secondary-button compact btn-danger"
+                        disabled={member.role === 'owner' || (actorRole !== 'owner' && member.role === 'admin')}
+                        title={member.role === 'owner' ? 'The workspace owner cannot be removed here.' : actorRole !== 'owner' && member.role === 'admin' ? 'Only the workspace owner can remove another administrator.' : undefined}
+                        onClick={() => { setSelectedMember(member); setShowRemoveModal(true); }}>
+                        Remove
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             ))
@@ -309,7 +345,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
               <div className="field">
                 <label>Role</label>
                 <select value={newMemberRole} onChange={(e) => setNewMemberRole(e.target.value as 'admin' | 'editor')}>
-                  <option value="admin">Admin</option>
+                  <option value="admin" disabled={actorRole !== "owner"}>Admin</option>
                   <option value="editor">Editor</option>
                 </select>
               </div>
@@ -340,7 +376,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
               <div className="field">
                 <label>Role</label>
                 <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as 'admin' | 'editor')}>
-                  <option value="admin">Admin</option>
+                  <option value="admin" disabled={actorRole !== "owner"}>Admin</option>
                   <option value="editor">Editor</option>
                 </select>
               </div>
@@ -366,7 +402,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId }) => {
             <div className="field">
               <label>Role</label>
               <select value={newMemberRole} onChange={(e) => setNewMemberRole(e.target.value as 'admin' | 'editor')}>
-                <option value="admin">Admin</option>
+                <option value="admin" disabled={actorRole !== "owner"}>Admin</option>
                 <option value="editor">Editor</option>
               </select>
             </div>
