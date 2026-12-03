@@ -53,6 +53,7 @@ type TenantProfileDraft = {
 type TenantDetail = {
   tenant: { id: string; name: string; slug: string; created_at: string; company_name: string | null; business_type: string | null; country_code: string | null; website: string | null; contact_phone: string | null };
   admin?: { billing_exempt: boolean; is_demo: boolean };
+  admin_audit?: Array<{ action: string; created_at: string }>;
   counts: {
     members: number; contacts: number; opted_in: number; open_conversations: number;
     campaigns: number; approved_templates: number; messages_30d: number;
@@ -1086,6 +1087,20 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
 
                 {detailTab === "activity" && (
                 <>
+                {canManage && (
+                  <section className="platform-detail-section">
+                    <h3>Administrative audit history</h3>
+                    {!detail.admin_audit?.length ? (
+                      <p className="platform-detail-empty">No tenant administration changes recorded.</p>
+                    ) : detail.admin_audit.map((entry, index) => (
+                      <div className="platform-detail-kv" key={entry.action + entry.created_at + index}>
+                        <span>{entry.action.replaceAll("_", " ")}</span>
+                        <strong>{formatDate(entry.created_at)}</strong>
+                      </div>
+                    ))}
+                    <p className="platform-detail-help">Owner-only history of administrative changes. Sensitive values and customer message content are not displayed.</p>
+                  </section>
+                )}
                 <section className="platform-detail-section">
                   <h3>Recent alerts</h3>
                   {detail.alerts.length === 0 ? (
