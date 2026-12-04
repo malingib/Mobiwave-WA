@@ -4552,6 +4552,14 @@
     font-weight: 600;
   }
   .app-shell .top-actions { gap: .5rem; }
+  .app-shell .topbar-connection-warning {
+    display: inline-flex; align-items: center; gap: .4rem; min-height: 2.35rem;
+    padding: 0 .7rem; border: 1px solid #f3d6a0; border-radius: 8px;
+    background: #fffaf0; color: #946200; font-size: .72rem; font-weight: 650;
+    cursor: pointer; white-space: nowrap;
+  }
+  .app-shell .topbar-connection-warning:hover { background: #fff4dc; border-color: #e8c47d; }
+  .app-shell .topbar-connection-warning:focus-visible { outline: 2px solid #b77900; outline-offset: 2px; }
   .app-shell .icon-btn { width: 2.4rem; height: 2.4rem; border-radius: 8px; color: #475467; }
   .app-shell .icon-btn:hover { background: #f2f2f6; color: #0c243c; }
   .app-shell .environment {
