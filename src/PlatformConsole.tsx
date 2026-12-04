@@ -819,7 +819,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                       className="platform-table-row"
                       key={tenant.tenant_id}
                       aria-label={`Open workspace ${tenant.name}`}
-                      onClick={() => { setDetailTab("overview"); setSelected(tenant); }}
+                      onClick={() => { setDetail(null); setDetailError(""); setDetailLoading(true); setDetailTab("overview"); setSelected(tenant); }}
                     >
                       <span className="platform-workspace-cell">
                         <span className="platform-workspace-avatar">{tenant.name.slice(0, 2).toUpperCase()}</span>
