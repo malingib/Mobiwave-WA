@@ -152,10 +152,15 @@ const BillingPage: React.FC<BillingPageProps> = ({ tenantId }) => {
           <div className="flex flex-wrap gap-x-8 gap-y-3">
             <div><span className="block text-xs text-gray-500">Status</span><strong className="text-sm">{subscriptionLabel}</strong></div>
             <div><span className="block text-xs text-gray-500">Current period ends</span><strong className="text-sm">{date(tenant?.subscription_period_ends)}</strong></div>
-            <div><span className="block text-xs text-gray-500">Meta free messages remaining</span><strong className="text-sm">{tenant?.tenant_meta_allowance ? tenant.tenant_meta_allowance.free_service_remaining.toLocaleString() : 'Unavailable'}</strong></div>
           </div>
         </section>
         <div className="billing-note"><strong>Subscription billing:</strong> Your monthly platform subscription is billed by MobiWave. Meta messaging charges are separate and billed by WhatsApp according to Meta’s published rates. Optional integration assistance is billed only if you request it and approve a separate quote.</div>
+        <section className="panel mt-4 p-5" aria-labelledby="meta-allowance-title">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><span className="eyebrow">Managed by Meta</span><h2 id="meta-allowance-title" className="mt-1 text-base font-semibold">WhatsApp message allowance</h2><p className="mt-1 text-sm text-gray-600">Meta billing and payment methods are managed in your WhatsApp Business Account.</p></div>
+            <div className="text-left sm:text-right"><strong className="text-xl tabular-nums">{tenant?.tenant_meta_allowance ? tenant.tenant_meta_allowance.free_service_remaining.toLocaleString() : 'Unavailable'}</strong><span className="block text-xs text-gray-500">Free service messages remaining</span><span className="block text-xs text-gray-500">{tenant?.tenant_meta_allowance ? 'Resets ' + date(tenant.tenant_meta_allowance.period_end) : 'Allowance could not be verified'}</span></div>
+          </div>
+        </section>
         <section className="panel form-panel mt-6" aria-labelledby="billing-contact-title">
           <div className="section-header"><div><h2 id="billing-contact-title">Billing contact</h2><p>Invoices use your saved billing details, or your verified workspace registration email when no separate billing email is recorded.</p></div></div>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
