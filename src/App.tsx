@@ -2530,7 +2530,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
           </div>
           {isAdmin && contactGroups.length > 0 && <details className="contact-group-management"><summary>Edit or remove groups</summary><div className="contact-group-manage-list">{contactGroups.map((group) => <div className="contact-group-manage-row" key={group.id}>
             {editingContactGroup === group.id ? <form onSubmit={(event) => { event.preventDefault(); void saveContactGroupName(group); }}><input aria-label="Group name" maxLength={80} required value={editingContactGroupName} onChange={(event) => setEditingContactGroupName(event.target.value)}/><button type="submit" className="secondary-button compact">Save</button><button type="button" className="text-button" onClick={() => setEditingContactGroup("")}>Cancel</button></form> : <><span><strong>{group.name}</strong>{group.description && <small>{group.description}</small>}</span><div><button type="button" className="text-button" onClick={() => { setEditingContactGroup(group.id); setEditingContactGroupName(group.name); }}>Rename</button><button type="button" className="text-button danger" onClick={() => void deleteContactGroup(group)}>Delete</button></div></>}
-          </div>)}</div>}
+          </div>)}</div></details>}
         </div>
         <div className="consent-summary">
           <span className="consent-summary-label">This page</span>
