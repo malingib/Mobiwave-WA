@@ -69,6 +69,8 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
     setMessage(null);
     setShowAddModal(false);
     setShowInviteModal(false);
+    setShowRoleModal(false);
+    setShowRemoveModal(false);
     setSelectedMember(null);
     setProcessing(false);
   }, [activeTenantId]);
