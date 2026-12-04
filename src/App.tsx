@@ -606,6 +606,8 @@ export default function App() {
   const [webhookDeliveries, setWebhookDeliveries] = useState<WebhookDelivery[]>([]);
   const [notifications, setNotifications] = useState<WorkspaceNotification[]>([]);
   const [notificationUnread, setNotificationUnread] = useState(0);
+  const [notificationLoading, setNotificationLoading] = useState(false);
+  const [notificationError, setNotificationError] = useState("");
   const [webhookName, setWebhookName] = useState("Support event receiver");
   const [webhookUrl, setWebhookUrl] = useState("");
   const [webhookEvents, setWebhookEvents] = useState<string[]>(["message.inbound","message.status"]);
@@ -2139,7 +2141,11 @@ export default function App() {
     setTenantLoading(false);
   }
   const filteredContacts = contactGroupFilter === "all" ? contacts : contacts.filter((contact) => (contactGroupMembers[contact.id] ?? []).includes(contactGroupFilter));
-  const unreadCount = conversations.filter((conversation) => conversation.unread).length;
+  // The overview RPC returns the tenant-wide unread total; the loaded conversation array is only a paginated window.
+  const unreadCount = overviewMetrics?.conversations.unread ?? conversations.filter((conversation) => conversation.unread).length;
+  const orderedNotifications = [...notifications.filter((item) => !item.read_at), ...notifications.filter((item) => item.read_at)]
+    .sort((a, b) => Number(Boolean(a.read_at)) - Number(Boolean(b.read_at)) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  const visibleNotifications = orderedNotifications.slice(0, 4);
   const pageConsent = contacts.reduce<Record<string, number>>((counts, contact) => {
     counts[contact.consent_status] = (counts[contact.consent_status] ?? 0) + 1;
     return counts;
@@ -2327,7 +2333,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
                 <item.icon size={18} />
                 <span>{item.label}</span>
                 {item.label === "Inbox" && unreadCount > 0 && (
-                  <span className="nav-count">{unreadCount}</span>
+                  <span className="nav-count" aria-label={unreadCount + " unread conversations"} title={unreadCount + " unread conversations"}>{unreadCount > 99 ? "99+" : unreadCount}</span>
                 )}
                 {!available && <LockKeyhole className="ml-auto" size={13} aria-label={tenantPlanError ? "Plan verification unavailable" : "Not included in tier"} />}
               </button>;
@@ -2381,15 +2387,13 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
             <input
               aria-label="Search contacts"
               value={contactSearch}
-              onChange={(e) => { setContactSearch(e.target.value); setContactPage(0); goTo("Contacts"); }}
+              onFocus={() => { if (view !== "Contacts") goTo("Contacts"); }}
+              onChange={(e) => { setContactSearch(e.target.value); setContactPage(0); }}
               placeholder="Search contacts…"
             />
           </div>
         )}
         <div className="top-actions">
-          <span className={metaStatus?.enabled && metaStatus?.verified ? "environment is-connected" : "environment is-disconnected"}>
-            <span className="status-dot" /> {metaStatus?.enabled && metaStatus?.verified ? "WhatsApp connected" : "WhatsApp not connected"}
-          </span>
           <div className="relative">
             <button 
               type="button" 
@@ -2573,7 +2577,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
         <div className="source-list"><div className="source-table-head campaign-head"><span>CAMPAIGN</span><span>STATUS</span><span>CREATED</span><span/></div>{campaigns.length===0?<Empty icon={<Zap size={24}/>} title="No campaigns" text="Create a campaign draft above."/>:campaigns.map(c=><div className="source-row campaign-row" key={c.id}><div className="source-main"><div className="source-icon"><Zap size={17}/></div><div className="source-text"><button type="button" className="campaign-name-button" onClick={()=>void openCampaign(c)}>{c.name}</button><small>{templates.find(t=>t.id===c.template_id)?.meta_template_name||"Template unavailable"}</small></div></div><div><Status status={c.status==="draft"&&c.scheduled_at?"scheduled":c.status}/></div><div className="source-added">{c.status==="draft"&&c.scheduled_at?new Date(c.scheduled_at).toLocaleString():new Date(c.created_at).toLocaleDateString()}</div><div className="row-actions"><button className="secondary-button compact" onClick={()=>void openCampaign(c)}>Details</button>{isAdmin&&["draft","paused","running"].includes(c.status)&&<button className="secondary-button compact" aria-label={`${c.status==="running"?"Continue":"Send"} campaign batch: ${c.name}`} onClick={()=>void launchCampaign(c.id)} disabled={busy || tenantPlan?.can_send === false}>{c.status==="running"?"Continue batch":"Send batch"} <ArrowUpRight size={13}/></button>}</div></div>)}</div>
       </section>}
       {view === "Inbox" && <section className="content inbox-content">
-        <div className="inbox-page-header"><div><h1>Inbox</h1><p>{metaStatus?.display_phone_number ? `WhatsApp conversations for ${metaStatus.display_phone_number}` : "Conversations with your WhatsApp contacts"}</p></div>{metaStatus?.enabled && <span className="inbox-number-pill"><span className="status-dot"/>{metaStatus.display_phone_number || "WhatsApp number connected"}</span>}</div>
+        <div className="inbox-page-header"><div><h1>Inbox</h1><p>{metaStatus?.display_phone_number ? `WhatsApp conversations for ${metaStatus.display_phone_number}` : "Conversations with your WhatsApp contacts"}</p></div></div>
         <div className={selectedConversation ? "inbox-layout has-selection" : "inbox-layout"}>
           <div className="conversation-list">
             <div className="inbox-list-title"><strong>Conversations</strong><span>{filteredConversations.length} loaded · {unreadCount} unread loaded</span></div>
