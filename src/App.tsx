@@ -2393,7 +2393,9 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
             <input
               aria-label="Search contacts"
               value={contactSearch}
-              onChange={(e) => { setContactSearch(e.target.value); setContactPage(0); goTo("Contacts"); }}
+              onChange={(e) => { setContactSearch(e.target.value); setContactPage(0); }}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); goTo("Contacts"); } }}
+              title="Type a contact name or phone, then press Enter to open Contacts"
               placeholder="Search contacts…"
             />
           </div>
