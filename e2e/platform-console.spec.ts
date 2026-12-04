@@ -177,7 +177,7 @@ async function signIn(page: Page) {
 
 async function signInToClientWorkspace(page: Page) {
   await signIn(page);
-  await expect(page.getByRole("heading", { name: "Your messaging at a glance", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
   await expect(page.locator(".page-crumbs").getByText("Bluewave Logistics")).toBeVisible();
 }
 
@@ -299,7 +299,7 @@ test("platform owner with a client membership can switch into that client worksp
   await page.getByRole("link", { name: /Open client workspace/ }).click();
 
   await expect(page).toHaveURL(/\/dashboard\?tenant=client-2/);
-  await expect(page.getByRole("heading", { name: "Your messaging at a glance", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
   await expect(page.locator(".page-crumbs").getByText("Bluewave Logistics")).toBeVisible();
 });
 
