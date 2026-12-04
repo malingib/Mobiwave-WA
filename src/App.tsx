@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import {
-  Activity, ArrowLeft, ArrowUpRight, Bell, Check, ChevronDown, ChevronRight, CreditCard,
+  Activity, ArrowLeft, ArrowUpRight, Bell, Check, ChevronDown, CreditCard,
   LayoutDashboard, LogOut, MessageCircle, Menu, Plus, RefreshCw, Search,
   Send, Settings2, ShieldCheck, Trash2, Users, UserRound, Settings as SettingsIcon, X, Zap, LoaderCircle, Eye, EyeOff, LockKeyhole, Mail, FileText,
   Download, FileImage, FileVideo, FileAudio, FileSpreadsheet, FileArchive, File as FileIcon, AlertCircle, Paperclip, PanelLeftClose, PanelLeftOpen,
