@@ -186,12 +186,12 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
   // With no invoices/payments yet these render designed empty states instead
   // of invented revenue.
   const monthlyFinance = useMemo(() => {
-    const buckets = new Map<string, { billed: number; paid: number; meta: number }>();
+    const buckets = new Map<string, { billed: number; paid: number }>();
     const now = new Date();
     for (let offset = 5; offset >= 0; offset -= 1) {
       const date = new Date(now.getFullYear(), now.getMonth() - offset, 1);
       const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-      buckets.set(key, { billed: 0, paid: 0, meta: 0 });
+      buckets.set(key, { billed: 0, paid: 0 });
     }
     for (const invoice of data.invoices) {
       const key = String(invoice.issued_at ?? "").slice(0, 7);
@@ -199,15 +199,12 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
       if (!bucket) continue;
       bucket.billed += Number(invoice.subtotal_minor ?? 0) / 100;
       bucket.paid += Number(invoice.paid_minor ?? 0) / 100;
-      const isMetaCharge = invoice.items.some((item) => /meta|message|whatsapp/i.test(item.description ?? ""));
-      if (isMetaCharge) bucket.meta += Number(invoice.subtotal_minor ?? 0) / 100;
-    }
+     }
     return [...buckets.entries()].map(([key, values]) => ({
       label: new Date(`${key}-01T00:00:00`).toLocaleDateString("en-KE", { month: "short" }),
       Billed: Math.round(values.billed),
       Paid: Math.round(values.paid),
-      Meta: Math.round(values.meta),
-    }));
+     }));
   }, [data.invoices]);
 
   const paymentMix = useMemo(() => {
@@ -500,7 +497,7 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
                       { key: "Paid", name: "Paid", color: CHART.positive },
                     ]}
                     mode="bar"
-                    emptyText="No invoices have been issued yet. Amounts will appear once client workspaces are billed for the platform fee and Meta message charges."
+                    emptyText="No invoices have been issued yet. MobiWave subscription revenue will appear here once client workspaces are billed."
                     formatter={(value: number) => money(value * 100)}
                   />
                 </div>
@@ -527,7 +524,7 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
                 empty={{ title: "No transactions yet", text: "Recorded M-Pesa and manual payments will appear here once they are posted against invoices." }}
               />
               <p className="billing-footnote">
-                Revenue here reflects the manual platform ledger only. Meta message charges are pass-through line items; this workspace is a bulk WhatsApp platform, so message volume and Meta cost are tracked separately in Usage.
+                Revenue here reflects MobiWave subscription invoices and recorded payments only. Clients manage their Meta billing and WABA balances directly in Meta; those balances are not part of this platform ledger.
               </p>
             </>
           )}
