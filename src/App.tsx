@@ -1243,7 +1243,6 @@ export default function App() {
     const { data, error } = await supabase.functions.invoke("notification-center", { body: { tenant_id: tenantId, action: "mark_all_read" } });
     if (error || data?.error || !Array.isArray(data?.notifications) || !Number.isFinite(Number(data?.unread_count))) { setNotice(data?.error ?? error?.message ?? "Bulk alert acknowledgement was not confirmed. Refresh the alerts list before retrying."); return; }
     await loadNotifications();
-    setAlertsDropdownOpen(false);
   }
   
   const handleViewAllAlerts = () => {
