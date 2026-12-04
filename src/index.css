@@ -1527,6 +1527,60 @@
     background: var(--color-surface);
     color: var(--color-text);
   }
+  .contact-groups-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    padding: 1rem;
+    border: 1px solid var(--color-hairline);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+  }
+  .contact-groups-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+  .contact-groups-heading h2 { margin: 0; font-size: 0.95rem; font-weight: 650; color: var(--color-text); }
+  .contact-groups-heading p { margin: 0.2rem 0 0; font-size: 12px; color: var(--color-text-muted); }
+  .contact-groups-heading > span { flex: none; font-size: 11px; color: var(--color-text-faint); }
+  .contact-group-create { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(10rem, 1.3fr) auto; gap: 0.5rem; }
+  .contact-group-create input, .contact-group-manage-row input {
+    min-width: 0; height: 2.2rem; padding: 0 0.65rem;
+    border: 1px solid var(--color-hairline-strong); border-radius: 0.45rem;
+    background: var(--color-raised); color: var(--color-text); font-size: 12px;
+  }
+  .contact-group-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+  .contact-group-filters > button {
+    display: inline-flex; align-items: center; gap: 0.45rem; min-height: 1.9rem;
+    padding: 0.25rem 0.65rem; border: 1px solid var(--color-hairline);
+    border-radius: 999px; background: var(--color-raised); color: var(--color-text-muted);
+    font-size: 11.5px; font-weight: 550;
+  }
+  .contact-group-filters > button.active { border-color: var(--color-brand-400); background: var(--color-brand-50); color: var(--color-brand-700); }
+  .contact-group-filters > button span { color: var(--color-text-faint); font-variant-numeric: tabular-nums; }
+  .contact-group-filters > small { color: var(--color-text-faint); font-size: 12px; }
+  .contact-group-manage-list { display: flex; flex-direction: column; border-top: 1px solid var(--color-hairline); }
+  .contact-group-manage-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--color-hairline); }
+  .contact-group-manage-row > span { display: flex; flex-direction: column; min-width: 0; gap: 0.1rem; }
+  .contact-group-manage-row strong { font-size: 12px; font-weight: 600; color: var(--color-text); }
+  .contact-group-manage-row small { font-size: 11px; color: var(--color-text-faint); }
+  .contact-group-manage-row > div { display: flex; gap: 0.65rem; }
+  .contact-group-manage-row form { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; width: 100%; }
+  .contact-group-manage-row form input { flex: 1; }
+  .contact-row-groups {
+    display: flex; flex-direction: column; gap: 0.4rem; width: 100%;
+    padding: 0.65rem; border: 1px solid var(--color-hairline);
+    border-radius: 0.5rem; background: var(--color-raised);
+  }
+  .contact-row-groups > strong { font-size: 11px; color: var(--color-text-muted); }
+  .contact-row-groups label { display: flex; align-items: center; gap: 0.45rem; font-size: 12px; color: var(--color-text); }
+  .contact-row-groups input { accent-color: var(--color-brand-600); }
+  .text-button { padding: 0; background: transparent; color: var(--color-brand-600); font-size: 11.5px; font-weight: 600; }
+  .text-button.danger { color: var(--color-danger, #b42318); }
+  @media (max-width: 760px) {
+    .contact-group-create { grid-template-columns: 1fr; }
+    .contact-group-create button { justify-self: start; }
+    .contact-groups-heading { flex-direction: column; gap: 0.25rem; }
+    .contact-group-manage-row { align-items: flex-start; }
+  }
+
   .consent-summary {
     display: flex;
     align-items: center;
