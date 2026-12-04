@@ -77,6 +77,7 @@ type MetaAllowance = {
   last_capability_update_at?: string | null;
 };
 type Contact = { id: string; phone_e164: string; display_name?: string; consent_status: string; consent_source?: string; consent_at?: string; opted_out_at?: string };
+type ContactGroup = { id: string; name: string; description?: string | null; contact_count: number };
 type Template = { id: string; meta_template_name: string; language_code: string; category: string; meta_status: string; components?: any[] };
 type Campaign = { id: string; name: string; status: string; created_at: string; scheduled_at?: string | null; template_id?: string; template_parameters?: Array<{ type: string; parameters?: Array<{ type: string; text?: string }> }> };
 type CampaignFailure = { id: string; error_code?: string; error_detail?: string; contacts?: { display_name?: string; phone_e164?: string } | null };
@@ -490,6 +491,14 @@ export default function App() {
   const [workspaceName, setWorkspaceName] = useState("");
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [contactsLoading, setContactsLoading] = useState(false);
+  const [contactGroups, setContactGroups] = useState<ContactGroup[]>([]);
+  const [contactGroupMembers, setContactGroupMembers] = useState<Record<string, string[]>>({});
+  const [contactGroupFilter, setContactGroupFilter] = useState("all");
+  const [contactGroupName, setContactGroupName] = useState("");
+  const [contactGroupDescription, setContactGroupDescription] = useState("");
+  const [contactGroupEditor, setContactGroupEditor] = useState("");
+  const [editingContactGroup, setEditingContactGroup] = useState("");
+  const [editingContactGroupName, setEditingContactGroupName] = useState("");
   const [totalContacts, setTotalContacts] = useState(0);
   const [contactPage, setContactPage] = useState(() => Number.isInteger(restoredUi.contactPage) && (restoredUi.contactPage ?? 0) >= 0 ? restoredUi.contactPage as number : 0);
   const [contactHasMore, setContactHasMore] = useState(false);
@@ -547,6 +556,7 @@ export default function App() {
   const [debouncedContactSearch, setDebouncedContactSearch] = useState("");
   const [campaignSearch, setCampaignSearch] = useState("");
   const [debouncedCampaignSearch, setDebouncedCampaignSearch] = useState("");
+  const [campaignRecipientGroupFilter, setCampaignRecipientGroupFilter] = useState("all");
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedContactSearch(contactSearch), 300);
     return () => clearTimeout(timer);
@@ -840,6 +850,7 @@ export default function App() {
     setTenantPlanLoading(true);
     setMetaAllowance(null);
     setContacts([]); setContactsLoading(false); setTotalContacts(0); setContactPage(0); setContactHasMore(false);
+    setContactGroups([]); setContactGroupMembers({}); setContactGroupFilter("all"); setContactGroupEditor(""); setEditingContactGroup(""); setEditingContactGroupName("");
     setTemplates([]); setCampaigns([]); setConversations([]); setTeamMembers([]); setMessages([]);
     setDailyMessages([]); setOverviewMetrics(null); setOverviewMetricsError("");
     setSelectedCampaign(null); setCampaignCounts(null); setCampaignCountsLoading(false); setCampaignCountsError(""); setCampaignFailures([]);
@@ -911,6 +922,20 @@ export default function App() {
       setNotice(tenantPlanError ? "We could not verify this workspace’s subscription access. Refresh the dashboard and try again." : "That capability is not included in this workspace’s active tier.");
     }
   }, [view, tenantLoading, tenantPlanLoading, tenantPlanError, tierFeatureAvailable, navigate]);
+  const loadContactGroups = useCallback(async () => {
+    if (!supabase || !tenantId) { setContactGroups([]); return; }
+    const { data, error } = await withTimeout(
+      supabase.from("contact_groups").select("id,name,description,contact_group_members(count)").eq("tenant_id", tenantId).order("name", { ascending: true }),
+      "Loading contact groups"
+    );
+    if (error) { setNotice("Could not load contact groups: " + error.message); return; }
+    setContactGroups((data ?? []).map((group: any) => ({
+      id: group.id, name: group.name, description: group.description,
+      contact_count: Number(group.contact_group_members?.[0]?.count ?? 0),
+    })));
+  }, [tenantId]);
+  useEffect(() => { void loadContactGroups(); }, [loadContactGroups]);
+
   const loadContacts = useCallback(async () => {
     const requestId = ++contactsRequestId.current;
     if (!supabase || !tenantId) { setContacts([]); setContactHasMore(false); setTotalContacts(0); setContactsLoading(false); return; }
@@ -923,7 +948,21 @@ export default function App() {
       const { data, error, count } = await withTimeout(query, "Loading contacts");
       if (requestId !== contactsRequestId.current) return;
       if (error) { setNotice("Could not load contacts: " + error.message); return; }
-      setContacts((data ?? []) as Contact[]);
+      const pageContacts = (data ?? []) as Contact[];
+      setContacts(pageContacts);
+      if (pageContacts.length) {
+        const { data: memberships, error: membershipError } = await withTimeout(
+          supabase.from("contact_group_members").select("contact_id,group_id").eq("tenant_id", tenantId).in("contact_id", pageContacts.map((contact) => contact.id)),
+          "Loading contact group memberships"
+        );
+        if (requestId !== contactsRequestId.current) return;
+        if (membershipError) setNotice("Contacts loaded, but group memberships could not be loaded: " + membershipError.message);
+        else {
+          const nextMemberships: Record<string, string[]> = {};
+          for (const membership of memberships ?? []) (nextMemberships[membership.contact_id] ??= []).push(membership.group_id);
+          setContactGroupMembers(nextMemberships);
+        }
+      } else setContactGroupMembers({});
       setTotalContacts(count ?? 0);
       setContactHasMore(start + (data?.length ?? 0) < (count ?? 0));
     } catch (cause) {
@@ -938,6 +977,49 @@ export default function App() {
     }
   }, [tenantId, contactPage, debouncedContactSearch]);
   useEffect(() => { void loadContacts(); }, [loadContacts]);
+
+  async function createContactGroup(event: FormEvent) {
+    event.preventDefault();
+    if (!supabase || !tenantId || !user || !contactGroupName.trim()) return;
+    setBusy(true);
+    const { error } = await supabase.from("contact_groups").insert({ tenant_id: tenantId, name: contactGroupName.trim(), description: contactGroupDescription.trim() || null, created_by: user.id });
+    setBusy(false);
+    if (error) { setNotice(error.code === "23505" ? "A group with that name already exists." : "Could not create contact group: " + error.message); return; }
+    setContactGroupName(""); setContactGroupDescription(""); setNotice("Contact group created.");
+    await loadContactGroups();
+  }
+
+  async function saveContactGroupName(group: ContactGroup) {
+    if (!supabase || !tenantId || !editingContactGroupName.trim()) return;
+    const { error } = await supabase.from("contact_groups").update({ name: editingContactGroupName.trim() }).eq("tenant_id", tenantId).eq("id", group.id);
+    if (error) { setNotice(error.code === "23505" ? "A group with that name already exists." : "Could not rename group: " + error.message); return; }
+    setEditingContactGroup(""); setEditingContactGroupName(""); setNotice("Contact group renamed.");
+    await loadContactGroups();
+  }
+
+  async function deleteContactGroup(group: ContactGroup) {
+    if (!supabase || !tenantId) return;
+    const confirmed = await confirm({ title: "Delete this contact group?", description: `“${group.name}” will be deleted. Contacts remain in your workspace; only their membership in this group is removed.`, confirmLabel: "Delete group", destructive: true });
+    if (!confirmed) return;
+    const { error } = await supabase.from("contact_groups").delete().eq("tenant_id", tenantId).eq("id", group.id);
+    if (error) { setNotice("Could not delete contact group: " + error.message); return; }
+    if (contactGroupFilter === group.id) setContactGroupFilter("all");
+    if (campaignRecipientGroupFilter === group.id) setCampaignRecipientGroupFilter("all");
+    setContactGroupEditor(""); setNotice("Contact group deleted. Contacts were not deleted.");
+    await Promise.all([loadContactGroups(), loadContacts()]);
+  }
+
+  async function toggleContactGroup(contactId: string, groupId: string, checked: boolean) {
+    if (!supabase || !tenantId || !user) return;
+    const current = contactGroupMembers[contactId] ?? [];
+    if (current.includes(groupId) === checked) return;
+    const result = checked
+      ? await supabase.from("contact_group_members").insert({ tenant_id: tenantId, group_id: groupId, contact_id: contactId, added_by: user.id })
+      : await supabase.from("contact_group_members").delete().eq("tenant_id", tenantId).eq("group_id", groupId).eq("contact_id", contactId);
+    if (result.error) { setNotice("Could not update group membership: " + result.error.message); return; }
+    setContactGroupMembers((currentMap) => ({ ...currentMap, [contactId]: checked ? [...(currentMap[contactId] ?? []), groupId] : (currentMap[contactId] ?? []).filter((id) => id !== groupId) }));
+    await loadContactGroups();
+  }
   // The campaign composer needs its own list: only contacts with recorded
   // opt-in are eligible, and it must not be affected by the contact list's
   // search term or page.
@@ -960,12 +1042,13 @@ export default function App() {
     const start = campaignRecipientsPage * 100;
     let query = supabase
       .from("contacts")
-      .select("id,phone_e164,display_name,consent_status", { count: "exact" })
+      .select(campaignRecipientGroupFilter === "all" ? "id,phone_e164,display_name,consent_status" : "id,phone_e164,display_name,consent_status,contact_group_members!inner(group_id)", { count: "exact" })
       .eq("tenant_id", tenantId)
       .eq("consent_status", "opted_in")
       .order("created_at", { ascending: false })
       .range(start, start + 99);
     const term = debouncedCampaignSearch.trim().replace(/[(),.*%_\\]/g, " ").trim();
+    if (campaignRecipientGroupFilter !== "all") query = query.eq("contact_group_members.group_id", campaignRecipientGroupFilter);
     if (term) query = query.or(`display_name.ilike.%${term}%,phone_e164.ilike.%${term}%`);
     try {
       const { data, error, count } = await withTimeout(query, "Loading campaign recipients");
@@ -982,7 +1065,7 @@ export default function App() {
     } finally {
       if (requestId === campaignRecipientsRequestId.current) setCampaignRecipientsLoading(false);
     }
-  }, [tenantId, campaignRecipientsPage, debouncedCampaignSearch]);
+  }, [tenantId, campaignRecipientsPage, debouncedCampaignSearch, campaignRecipientGroupFilter]);
   useEffect(() => { void loadCampaignRecipients(); }, [loadCampaignRecipients]);
   const loadOverviewMetrics = useCallback(async () => {
     const requestId = ++overviewRequestId.current;
@@ -2035,7 +2118,7 @@ export default function App() {
     setPlatformRole(null);
     setTenantLoading(false);
   }
-  const filteredContacts = contacts;
+  const filteredContacts = contactGroupFilter === "all" ? contacts : contacts.filter((contact) => (contactGroupMembers[contact.id] ?? []).includes(contactGroupFilter));
   const unreadCount = conversations.filter((conversation) => conversation.unread).length;
   const pageConsent = contacts.reduce<Record<string, number>>((counts, contact) => {
     counts[contact.consent_status] = (counts[contact.consent_status] ?? 0) + 1;
@@ -2397,6 +2480,22 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
         />
       </Suspense></section>}
       {view === "Contacts" && <section className="content"><PageHeading eyebrow="CUSTOMER DATA" title="Contacts" description="Store consent and suppression status before using contacts for campaigns."/>
+        <div className="contact-groups-panel">
+          <div className="contact-groups-heading"><div><h2>Contact groups</h2><p>Organise contacts into reusable audiences. A contact can belong to more than one group.</p></div><span>{contactGroups.length} group(s)</span></div>
+          {isAdmin && <form className="contact-group-create" onSubmit={createContactGroup}>
+            <input aria-label="New group name" value={contactGroupName} onChange={(event) => setContactGroupName(event.target.value)} maxLength={80} required placeholder="e.g. Returning customers"/>
+            <input aria-label="Group description (optional)" value={contactGroupDescription} onChange={(event) => setContactGroupDescription(event.target.value)} maxLength={280} placeholder="Description (optional)"/>
+            <button className="secondary-button compact" type="submit" disabled={busy || !contactGroupName.trim()}><Plus size={14}/> Create group</button>
+          </form>}
+          <div className="contact-group-filters">
+            <button type="button" className={contactGroupFilter === "all" ? "active" : ""} onClick={() => setContactGroupFilter("all")}>All contacts <span>{totalContacts}</span></button>
+            {contactGroups.map((group) => <button type="button" key={group.id} className={contactGroupFilter === group.id ? "active" : ""} onClick={() => { setContactGroupFilter(group.id); setContactPage(0); }}>{group.name} <span>{group.contact_count}</span></button>)}
+            {!contactGroups.length && <small>No groups created yet.</small>}
+          </div>
+          {isAdmin && contactGroups.length > 0 && <div className="contact-group-manage-list">{contactGroups.map((group) => <div className="contact-group-manage-row" key={group.id}>
+            {editingContactGroup === group.id ? <form onSubmit={(event) => { event.preventDefault(); void saveContactGroupName(group); }}><input aria-label="Group name" maxLength={80} required value={editingContactGroupName} onChange={(event) => setEditingContactGroupName(event.target.value)}/><button type="submit" className="secondary-button compact">Save</button><button type="button" className="text-button" onClick={() => setEditingContactGroup("")}>Cancel</button></form> : <><span><strong>{group.name}</strong>{group.description && <small>{group.description}</small>}</span><div><button type="button" className="text-button" onClick={() => { setEditingContactGroup(group.id); setEditingContactGroupName(group.name); }}>Rename</button><button type="button" className="text-button danger" onClick={() => void deleteContactGroup(group)}>Delete</button></div></>}
+          </div>)}</div>}
+        </div>
         <div className="consent-summary">
           <span className="consent-summary-label">This page</span>
           {(["opted_in", "opted_out", "unknown"] as const).map((status) => (
@@ -2418,6 +2517,8 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
             <div className="row-actions contact-actions">
               <button type="button" className="secondary-button compact" onClick={()=>void showConsentHistory(c)}>History</button>
               {isAdmin&&c.consent_status!=="opted_in"&&<button type="button" className="secondary-button compact" onClick={()=>{setConsentTarget(consentTarget===c.id?"":c.id);setConsentRecordSource("");}}>Record opt-in</button>}
+              {isAdmin&&<button type="button" className="secondary-button compact" onClick={()=>setContactGroupEditor(contactGroupEditor===c.id?"":c.id)}>Groups ({(contactGroupMembers[c.id] ?? []).length})</button>}
+              {contactGroupEditor===c.id&&<div className="contact-row-groups"><strong>Group membership</strong>{contactGroups.length ? contactGroups.map(group=><label key={group.id}><input type="checkbox" checked={(contactGroupMembers[c.id] ?? []).includes(group.id)} onChange={(event)=>void toggleContactGroup(c.id,group.id,event.target.checked)}/>{group.name}</label>) : <small>Create a group above to organise this contact.</small>}</div>}
               {isAdmin&&c.consent_status!=="opted_out"&&<button type="button" className="secondary-button compact" onClick={()=>void optOut(c)}>Suppress</button>}
               {consentTarget===c.id&&<form className="consent-inline" onSubmit={(event)=>void recordOptIn(c,event)}><label htmlFor="consent-evidence">Evidence or source *</label><input id="consent-evidence" required value={consentRecordSource} onChange={(event)=>setConsentRecordSource(event.target.value)} placeholder="Form, date, or recorded request"/><button className="primary-button compact">Save opt-in</button></form>}
             </div>
@@ -2444,7 +2545,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
           <div className="field"><label htmlFor="campaign-template">Approved template *</label><select id="campaign-template" value={campaignTemplate} onChange={(e)=>{setCampaignTemplate(e.target.value);setCampaignVariableValues({});}} required><option value="">Choose template…</option>{approvedTemplates.map(t=><option value={t.id} key={t.id}>{t.meta_template_name} · {t.language_code}</option>)}</select>{approvedTemplates.length===0&&<small className="muted">No approved templates found. Connect Meta and sync templates in Integrations.</small>}</div>
           {unsupportedMediaHeader&&<div className="inline-notice" role="status">This template has a media header. The campaign composer currently supports text headers, body variables, and URL button variables.</div>}
           {selectedTemplateParts.length>0&&<div className="template-variable-panel"><strong>Personalize this template</strong><p>These values will be the same for every selected recipient.</p>{selectedTemplateParts.map(part=><div className="template-variable-part" key={part.componentIndex}><small>{part.type.toUpperCase()} preview</small><p>{(()=>{let placeholderIndex=0;return part.text.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g,(match)=>campaignVariableValues[part.componentIndex+":"+(placeholderIndex++)]?.trim()||match);})()}</p>{part.variables.map((variable,index)=><div className="field" key={part.componentIndex+":"+index}><label htmlFor={`campaign-variable-${part.componentIndex}-${index}`}>{part.type==="body"?"Body":part.type==="header"?"Header":"Button URL"} · {'{{'+variable+'}}'}</label><input id={`campaign-variable-${part.componentIndex}-${index}`} required value={campaignVariableValues[part.componentIndex+":"+index]??""} onChange={(e)=>setCampaignVariableValues((values)=>({...values,[part.componentIndex+":"+index]:e.target.value}))} placeholder={'Value for '+variable}/></div>)}</div>)}</div>}
-          <div className="field campaign-recipient-field"><label htmlFor="campaign-recipient-search">Find opted-in recipients</label><p className="field-hint">Only contacts with recorded opt-in are listed. Selected contacts stay selected as you move between pages.</p><div className="search-field"><Search size={16}/><input id="campaign-recipient-search" aria-label="Search opted-in recipients" value={campaignSearch} onChange={(e)=>{setCampaignSearch(e.target.value);setCampaignRecipientsPage(0);}} placeholder="Search name or phone"/></div><div className="row-actions"><button type="button" className="secondary-button compact" disabled={campaignRecipientsLoading||campaignRecipients.length===0} onClick={()=>setCampaignContacts(current=>{const pageIds=campaignRecipients.map(contact=>contact.id);const pageSelected=pageIds.every(id=>current.includes(id));return pageSelected?current.filter(id=>!pageIds.includes(id)):Array.from(new Set([...current,...pageIds]));})}>{campaignRecipients.length>0&&campaignRecipients.every(contact=>campaignContacts.includes(contact.id))?"Clear this page":"Select this page"}</button></div><div className="contact-select">{campaignRecipientsLoading?<div className="contact-search-state"><LoaderCircle size={15} className="spin"/> Loading recipients…</div>:campaignRecipients.map(c=><label key={c.id} className="checkbox-line"><input type="checkbox" checked={campaignContacts.includes(c.id)} onChange={(e)=>setCampaignContacts(list=>e.target.checked?[...list,c.id]:list.filter(id=>id!==c.id))}/><span className="campaign-contact-name">{c.display_name||"Unnamed contact"}<small>{c.phone_e164}</small></span></label>)}{!campaignRecipientsLoading&&campaignRecipients.length===0&&<div className="contact-search-state">{campaignSearch.trim()?"No opted-in contacts match this search.":"No opted-in contacts on this page."}</div>}</div><div className="pagination-controls compact-pagination"><button type="button" className="secondary-button compact" disabled={campaignRecipientsPage===0} onClick={()=>setCampaignRecipientsPage(page=>Math.max(0,page-1))}>Previous</button><span>Page {campaignRecipientsPage+1} of {Math.max(1, Math.ceil(campaignRecipientsTotal/100))} · {campaignRecipientsTotal} eligible</span><button type="button" className="secondary-button compact" disabled={!campaignRecipientsHasMore} onClick={()=>setCampaignRecipientsPage(page=>page+1)}>Next</button></div></div>
+          <div className="field campaign-recipient-field"><label htmlFor="campaign-recipient-search">Find opted-in recipients</label><p className="field-hint">Only contacts with recorded opt-in are listed. Selected contacts stay selected as you move between pages.</p><select aria-label="Filter campaign recipients by group" value={campaignRecipientGroupFilter} onChange={(event)=>{setCampaignRecipientGroupFilter(event.target.value);setCampaignRecipientsPage(0);}}><option value="all">All opted-in contacts</option>{contactGroups.map(group=><option key={group.id} value={group.id}>{group.name} · {group.contact_count}</option>)}</select><div className="search-field"><Search size={16}/><input id="campaign-recipient-search" aria-label="Search opted-in recipients" value={campaignSearch} onChange={(e)=>{setCampaignSearch(e.target.value);setCampaignRecipientsPage(0);}} placeholder="Search name or phone"/></div><div className="row-actions"><button type="button" className="secondary-button compact" disabled={campaignRecipientsLoading||campaignRecipients.length===0} onClick={()=>setCampaignContacts(current=>{const pageIds=campaignRecipients.map(contact=>contact.id);const pageSelected=pageIds.every(id=>current.includes(id));return pageSelected?current.filter(id=>!pageIds.includes(id)):Array.from(new Set([...current,...pageIds]));})}>{campaignRecipients.length>0&&campaignRecipients.every(contact=>campaignContacts.includes(contact.id))?"Clear this page":"Select this page"}</button></div><div className="contact-select">{campaignRecipientsLoading?<div className="contact-search-state"><LoaderCircle size={15} className="spin"/> Loading recipients…</div>:campaignRecipients.map(c=><label key={c.id} className="checkbox-line"><input type="checkbox" checked={campaignContacts.includes(c.id)} onChange={(e)=>setCampaignContacts(list=>e.target.checked?[...list,c.id]:list.filter(id=>id!==c.id))}/><span className="campaign-contact-name">{c.display_name||"Unnamed contact"}<small>{c.phone_e164}</small></span></label>)}{!campaignRecipientsLoading&&campaignRecipients.length===0&&<div className="contact-search-state">{campaignSearch.trim()?"No opted-in contacts match this search.":"No opted-in contacts on this page."}</div>}</div><div className="pagination-controls compact-pagination"><button type="button" className="secondary-button compact" disabled={campaignRecipientsPage===0} onClick={()=>setCampaignRecipientsPage(page=>Math.max(0,page-1))}>Previous</button><span>Page {campaignRecipientsPage+1} of {Math.max(1, Math.ceil(campaignRecipientsTotal/100))} · {campaignRecipientsTotal} eligible</span><button type="button" className="secondary-button compact" disabled={!campaignRecipientsHasMore} onClick={()=>setCampaignRecipientsPage(page=>page+1)}>Next</button></div></div>
           <div className="form-actions"><span className="muted small">{campaignContacts.length} recipient(s) selected</span><button className="primary-button" disabled={busy}><Plus size={15}/> Save draft</button></div>
         </form>}
         <div className="section-header"><div><h2>Campaign history</h2><p>Batches send automatically in groups of 10 until the campaign finishes.</p></div></div>
