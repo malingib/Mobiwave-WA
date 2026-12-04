@@ -1196,17 +1196,27 @@ export default function App() {
   }, [tenantId, isAdmin]);
   const loadNotifications = useCallback(async () => {
     const requestId = ++notificationRequestId.current;
-    if (!supabase || !tenantId) { setNotifications([]); setNotificationUnread(0); return; }
+    if (!supabase || !tenantId) {
+      setNotifications([]); setNotificationUnread(0); setNotificationError(""); setNotificationLoading(false);
+      return;
+    }
+    setNotificationLoading(true);
     try {
       const { data, error } = await withTimeout(supabase.functions.invoke("notification-center", { body: { tenant_id: tenantId, action: "list", limit: 50 } }), "Loading alerts");
       if (requestId !== notificationRequestId.current) return;
-      if (error || data?.error) { setNotice(data?.error ?? error?.message ?? "Could not load workspace alerts."); return; }
-      setNotifications((data?.notifications ?? []) as WorkspaceNotification[]);
-      setNotificationUnread(Number(data?.unread_count ?? 0));
+      if (error || data?.error || !Array.isArray(data?.notifications) || !Number.isFinite(Number(data?.unread_count))) {
+        setNotificationError(data?.error ?? error?.message ?? "Notifications could not be loaded. Try again.");
+        return;
+      }
+      setNotifications((data.notifications as WorkspaceNotification[]).slice().sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
+      setNotificationUnread(Number(data.unread_count));
+      setNotificationError("");
     } catch (cause) {
       if (requestId !== notificationRequestId.current) return;
       console.error("MobiWave WA alert load failed:", cause);
-      setNotice(cause instanceof Error ? cause.message : "Could not load workspace alerts.");
+      setNotificationError(cause instanceof Error ? cause.message : "Notifications could not be loaded. Try again.");
+    } finally {
+      if (requestId === notificationRequestId.current) setNotificationLoading(false);
     }
   }, [tenantId]);
   useEffect(() => { void loadNotifications(); }, [loadNotifications]);
