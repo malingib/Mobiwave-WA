@@ -1660,7 +1660,7 @@ export default function App() {
     setWorkspaceName(""); setNotice("Business account created."); await loadTenants();
   }
   async function addContact(event: FormEvent) {
-    event.preventDefault(); if (!supabase) return;
+    event.preventDefault(); if (!supabase || !tenantId || !user) return;
     if (contactOptIn && !contactConsentSource.trim()) { setNotice("Record how and when consent was obtained before marking a contact opted in."); return; }
     setBusy(true);
     const { data: insertedContact, error } = await supabase.from("contacts").insert({
