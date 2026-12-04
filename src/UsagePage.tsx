@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Code2, Megaphone, MessageSquare, Send } from 'lucide-react';
+import { Code2, FileText, Megaphone, MessageSquare, Send } from 'lucide-react';
 import { supabase as supabaseClient } from './lib/supabase';
 import { MarketingChrome } from './components/MarketingChrome';
 import { Empty, KpiCard } from './components/ui';
