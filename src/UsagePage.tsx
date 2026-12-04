@@ -35,7 +35,6 @@ const UsagePage: React.FC<UsagePageProps> = ({ tenantId }) => {
   const [usageStats, setUsageStats] = useState<UsageStat[]>([]);
   const [metaAllowance, setMetaAllowance] = useState<MetaAllowance | null>(null);
   const [selectedPeriod, setSelectedPeriod] = useState('30d');
-  const [showDetails, setShowDetails] = useState(false);
   const usageRequestId = useRef(0);
 
   useEffect(() => {
@@ -215,9 +214,6 @@ const UsagePage: React.FC<UsagePageProps> = ({ tenantId }) => {
             <h2>Detailed usage</h2>
             <p>Totals across the selected reporting window.</p>
           </div>
-          <button type="button" className="secondary-button compact" onClick={() => setShowDetails(!showDetails)}>
-            {showDetails ? 'Hide details' : 'Show details'}
-          </button>
         </div>
         <div className="source-list">
           <div className="source-table-head usage-head">
@@ -239,20 +235,7 @@ const UsagePage: React.FC<UsagePageProps> = ({ tenantId }) => {
           )}
         </div>
 
-        {showDetails && usageStats.length > 0 && (
-          <div className="panel form-panel">
-            <div className="section-header">
-              <div><h2>Period summary</h2><p>Totals across the selected reporting window.</p></div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-              <div className="setup-row"><div><strong>Outbound messages</strong><p>{formatNumber(usageStats.reduce((sum, stat) => sum + stat.messages_sent, 0))}</p></div></div>
-              <div className="setup-row"><div><strong>Inbound messages</strong><p>{formatNumber(usageStats.reduce((sum, stat) => sum + stat.messages_received, 0))}</p></div></div>
-              <div className="setup-row"><div><strong>API requests</strong><p>{formatNumber(usageStats.reduce((sum, stat) => sum + stat.api_requests, 0))}</p></div></div>
-              <div className="setup-row"><div><strong>Campaigns launched</strong><p>{formatNumber(usageStats.reduce((sum, stat) => sum + stat.campaigns_launched, 0))}</p></div></div>
-              <div className="setup-row"><div><strong>Templates created</strong><p>{formatNumber(usageStats.reduce((sum, stat) => sum + stat.templates_created, 0))}</p></div></div>
-            </div>
-          </div>
-        )}
+
 
         {metaAllowance?.connected && (metaProgress >= 90 || metaAllowance.free_service_remaining <= 0) && (
           <div className="notice error">
