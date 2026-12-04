@@ -2274,10 +2274,6 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
             placeholder="Search contacts…"
           />
         </div>
-        <span className="topbar-status-pill">
-          {metaStatus?.enabled && metaStatus?.verified ? "Unread messages" : "Setup required"}
-          <strong>{unreadCount ?? 0}</strong>
-        </span>
         <div className="top-actions">
           <span className={metaStatus?.enabled && metaStatus?.verified ? "environment is-connected" : "environment is-disconnected"}>
             <span className="status-dot" /> {metaStatus?.enabled && metaStatus?.verified ? "WhatsApp connected" : "WhatsApp not connected"}
@@ -2376,14 +2372,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
           </button>
         </div>
       </header>
-      {view !== "Overview" && (
-        <div className="page-crumbs" aria-label="Breadcrumb">
-          <span>Home</span>
-          <ChevronRight aria-hidden />
-          {activeTenant && <><span>{activeTenant.name}</span><ChevronRight aria-hidden /></>}
-          <strong>{view}</strong>
-        </div>
-      )}
+
       {view === "Overview" && <section className="content"><Suspense fallback={<div className="panel" role="status">Loading overview…</div>}>
         <Overview
           key={tenantId}
