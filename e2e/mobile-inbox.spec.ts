@@ -158,6 +158,7 @@ async function mockBackend(page: Page, role = "admin") {
       createdContacts.push(request.postDataJSON() as Record<string, unknown>);
       return json(route, [{ id: "e2e-contact-1" }], 201);
     }
+    if (table === "contacts" && url.searchParams.has("phone_e164")) return json(route, [{ id: "e2e-contact-1" }]);
     if (table === "contacts") return json(route, []);
     return json(route, []);
   });
@@ -407,6 +408,31 @@ test("a newly created contact can be assigned to selected groups without changin
     consent_source: null,
     consent_at: null,
   });
+  expect(createdMemberships[0]).toMatchObject({
+    tenant_id: "e2e-tenant-1",
+    group_id: "e2e-group-vip",
+    contact_id: "e2e-contact-1",
+    added_by: user.id,
+  });
+});
+
+test("CSV import assigns imported and existing matching contacts to selected groups", async ({ page }) => {
+  const { createdMemberships } = backendData.get(page)!;
+  await signIn(page);
+  await navigateTo(page, "Contacts");
+
+  const importer = page.locator("section.panel").filter({ hasText: "Import contacts from CSV" });
+  await importer.locator("#contacts-csv").setInputFiles({
+    name: "vip-customers.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("name,phone\\nCSV Customer,+254744556677\\n"),
+  });
+  await expect(importer.getByRole("checkbox", { name: "VIP" })).toBeVisible();
+  await importer.getByRole("checkbox", { name: "VIP" }).check();
+  await importer.getByRole("button", { name: "Import valid contacts" }).click();
+
+  await expect(importer.getByRole("status")).toContainText("Assigned 1 matching contacts to 1 selected group(s).");
+  await expect.poll(() => createdMemberships.length).toBe(1);
   expect(createdMemberships[0]).toMatchObject({
     tenant_id: "e2e-tenant-1",
     group_id: "e2e-group-vip",
