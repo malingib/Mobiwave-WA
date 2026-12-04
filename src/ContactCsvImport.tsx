@@ -35,13 +35,14 @@ const phoneValue = (value: string) => {
 
 type PreparedRow = { phone: string; name: string; evidence: string; line: number };
 
-export default function ContactCsvImport({ tenantId, onImported }: { tenantId: string; onImported: () => void }) {
+export default function ContactCsvImport({ tenantId, groups, onImported }: { tenantId: string; groups: Array<{ id: string; name: string; contact_count: number }>; onImported: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [headers, setHeaders] = useState<string[]>([]);
   const [data, setData] = useState<string[][]>([]);
   const [phoneCol, setPhoneCol] = useState(0);
   const [nameCol, setNameCol] = useState(-1);
   const [evidenceCol, setEvidenceCol] = useState(-1);
+  const [groupIds, setGroupIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -117,9 +118,34 @@ export default function ContactCsvImport({ tenantId, onImported }: { tenantId: s
         .upsert(payload, { onConflict: "tenant_id,phone_e164", ignoreDuplicates: true })
         .select("id");
       if (dbError) throw dbError;
+      let groupAssignmentMessage = "";
+      if (groupIds.length) {
+        const { data: { user }, error: userError } = await client.auth.getUser();
+        if (userError || !user) throw new Error("Could not verify your session for group assignment. Sign in again.");
+        const phones = prepared.valid.map((row) => row.phone);
+        const contactIds: string[] = [];
+        for (let offset = 0; offset < phones.length; offset += 200) {
+          const { data: matched, error: lookupError } = await client
+            .from("contacts").select("id").eq("tenant_id", tenantId).in("phone_e164", phones.slice(offset, offset + 200));
+          if (lookupError) throw lookupError;
+          contactIds.push(...(matched ?? []).map((contact) => contact.id));
+        }
+        for (const groupId of groupIds) {
+          for (let offset = 0; offset < contactIds.length; offset += 200) {
+            const membershipRows = contactIds.slice(offset, offset + 200).map((contactId) => ({
+              tenant_id: tenantId, group_id: groupId, contact_id: contactId, added_by: user.id,
+            }));
+            if (!membershipRows.length) continue;
+            const { error: membershipError } = await client.from("contact_group_members")
+              .upsert(membershipRows, { onConflict: "tenant_id,group_id,contact_id", ignoreDuplicates: true });
+            if (membershipError) throw membershipError;
+          }
+        }
+        groupAssignmentMessage = ` Assigned ${contactIds.length} matching contacts to ${groupIds.length} selected group(s).`;
+      }
       setMessage(
-        `Imported ${inserted?.length ?? 0} new contacts. ${prepared.duplicates} duplicate rows and ${prepared.invalid} invalid rows were skipped. ` +
-        "Existing contacts were not changed; all imported contacts remain consent-unknown.",
+        `Imported ${inserted?.length ?? 0} new contacts. ${prepared.duplicates} duplicate rows and ${prepared.invalid} invalid rows were skipped.` +
+        groupAssignmentMessage + " Existing contact details were not changed; all newly imported contacts remain consent-unknown.",
       );
       onImported();
     } catch (cause) {
@@ -163,6 +189,16 @@ export default function ContactCsvImport({ tenantId, onImported }: { tenantId: s
             {headers.map((header, index) => <option key={index} value={index}>{header}</option>)}
           </select>
         </div>
+      </div>
+      <div className="field">
+        <label>Assign imported contacts to groups</label>
+        <div className="contact-create-groups">
+          {groups.length ? groups.map((group) => <label key={group.id}>
+            <input type="checkbox" checked={groupIds.includes(group.id)} onChange={(event) => setGroupIds((current) => event.target.checked ? [...current, group.id] : current.filter((id) => id !== group.id))}/>
+            {group.name}
+          </label>) : <small className="muted">Create a contact group first to assign imported contacts.</small>}
+        </div>
+        <small className="muted">Group assignment does not change existing contact details or grant WhatsApp consent.</small>
       </div>
       <div className="form-actions">
         <span className="muted small">{prepared.valid.length} valid unique · {prepared.duplicates} duplicate · {prepared.invalid} invalid</span>
