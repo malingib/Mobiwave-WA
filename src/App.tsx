@@ -2042,7 +2042,13 @@ export default function App() {
   }, {});
   const filteredConversations = useMemo(() => conversations.filter((conversation) => {
     const matchesStatus = conversationStatusFilter === "all" || (conversationStatusFilter === "unread" ? Boolean(conversation.unread) : conversation.status === conversationStatusFilter);
-    const matchesAssignee = conversationAssigneeFilter === "all" || (conversationAssigneeFilter === "mine" ? conversation.assigned_to === user?.id : conversationAssigneeFilter === "unassigned" ? !conversation.assigned_to : conversationAssigneeFilter === conversationAssigneeFilter ? conversation.assigned_to === conversationAssigneeFilter : true);
+    const matchesAssignee =
+      conversationAssigneeFilter === "all" ||
+      (conversationAssigneeFilter === "mine"
+        ? conversation.assigned_to === user?.id
+        : conversationAssigneeFilter === "unassigned"
+          ? !conversation.assigned_to
+          : conversation.assigned_to === conversationAssigneeFilter);
     const haystack = `${conversation.contacts?.display_name ?? ""} ${conversation.contacts?.phone_e164 ?? ""}`.toLowerCase();
     return matchesStatus && matchesAssignee && haystack.includes(debouncedConversationSearch.toLowerCase());
   }), [conversations, conversationStatusFilter, conversationAssigneeFilter, debouncedConversationSearch, user?.id]);
