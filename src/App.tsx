@@ -2420,68 +2420,62 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
             </button>
             
             {alertsDropdownOpen && (
-              <div className="alerts-dropdown">
+              <div className="alerts-dropdown" id="workspace-notification-dropdown" aria-label="Workspace notifications">
                 <div className="alerts-dropdown-header">
-                  <div className="alerts-dropdown-title">
-                    <Bell size={14} />
-                    <span>Notifications</span>
+                  <div>
+                    <div className="alerts-dropdown-title"><Bell size={14} /><span>Notifications</span></div>
+                    <p className="alerts-dropdown-subtitle">{notificationUnread > 0 ? notificationUnread + " unread" : "Recent workspace activity"}</p>
                   </div>
-                  <div className="alerts-dropdown-count">
-                    {notificationUnread > 0 && (
-                      <span className="alert-count">{notificationUnread} alerts</span>
-                    )}
-                  </div>
+                  <button type="button" className="alerts-refresh" onClick={() => void loadNotifications()} disabled={notificationLoading} aria-label="Refresh notifications" title="Refresh notifications">
+                    <RefreshCw size={14} className={notificationLoading ? "spin" : ""} />
+                  </button>
                 </div>
-                
-                <div className="alerts-dropdown-content">
-                  {notificationUnread > 0 && (
+                <div className="alerts-dropdown-content" aria-live="polite" aria-busy={notificationLoading}>
+                  {notificationLoading && notifications.length === 0 ? (
+                    <div className="alerts-dropdown-state" role="status"><LoaderCircle size={17} className="spin" /> Loading notifications…</div>
+                  ) : notificationError ? (
+                    <div className="alerts-dropdown-state alerts-dropdown-error" role="alert">
+                      <AlertCircle size={17} /><span>{notificationError}</span>
+                      <button type="button" onClick={() => void loadNotifications()}>Retry</button>
+                    </div>
+                  ) : visibleNotifications.length > 0 ? (
                     <div className="alerts-section">
-                      <div className="alerts-section-title">Alerts</div>
-                      {notifications.slice(0, 3).map((notification) => (
-                        <div 
-                          key={notification.id} 
-                          className={`alert-item ${notification.read_at ? "read" : "unread"}`}
-                          onClick={() => {
-                            if (!notification.read_at) {
-                              markNotificationRead(notification.id);
-                            }
-                          }}
-                        >
-                          <div className="alert-content">
-                            <div className="alert-text">{notification.body}</div>
-                            <div className="alert-time">{new Date(notification.created_at).toLocaleDateString()}</div>
+                      <div className="alerts-section-title">{notificationUnread > 0 ? "Latest activity" : "Recent notifications"}</div>
+                      {visibleNotifications.map((notification) => (
+                        notification.read_at ? (
+                          <div key={notification.id} className="alert-item read">
+                            <div className="alert-item-heading">
+                              <span className="alert-text">{notification.title}</span>
+                              <time className="alert-time" dateTime={notification.created_at}>{new Date(notification.created_at).toLocaleDateString()}</time>
+                            </div>
+                            <p className="alert-body">{notification.body}</p>
                           </div>
-                        </div>
+                        ) : (
+                          <button key={notification.id} type="button" className="alert-item unread"
+                            onClick={() => void markNotificationRead(notification.id)}
+                            aria-label={"Mark notification read: " + notification.title}>
+                            <span className="alert-item-heading">
+                              <span className="alert-text">{notification.title}</span>
+                              <time className="alert-time" dateTime={notification.created_at}>{new Date(notification.created_at).toLocaleDateString()}</time>
+                            </span>
+                            <span className="alert-body">{notification.body}</span>
+                            <span className="alert-mark-read">Mark read</span>
+                          </button>
+                        )
                       ))}
-                      {notifications.length > 3 && (
-                        <div className="alert-view-all">
-                          <button onClick={handleViewAllAlerts}>View all alerts</button>
-                        </div>
-                      )}
                     </div>
-                  )}
-                  
-
-                  
-                  {notificationUnread === 0 && (
-                    <div className="no-alerts">
-                      <p>No new notifications</p>
+                  ) : (
+                    <div className="alerts-dropdown-state">
+                      <Check size={18} /><strong>No notifications yet</strong>
+                      <span>Billing updates and important WhatsApp activity will appear here.</span>
                     </div>
                   )}
                 </div>
-                
                 <div className="alerts-dropdown-footer">
-                  <button 
-                    className="alerts-dropdown-action" 
-                    onClick={handleMarkAsRead}
-                    disabled={notificationUnread === 0}
-                  >
-                    <Check size={14} />
-                    Mark all read
+                  <button type="button" className="alerts-dropdown-action" onClick={() => void markAllNotificationsRead()} disabled={notificationUnread === 0 || notificationLoading}>
+                    <Check size={14} /> Mark all read
                   </button>
-                  <button className="alerts-dropdown-action" onClick={handleViewAllAlerts}>
-                    View all
-                  </button>
+                  <button type="button" className="alerts-dropdown-action" onClick={handleViewAllAlerts}>View all</button>
                 </div>
               </div>
             )}
