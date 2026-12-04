@@ -213,7 +213,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
       <div className="content">
         <div className="mb-4 text-sm text-gray-600" aria-live="polite">
           {memberLimit === null ? "User-seat allowance will be shown when plan details are available." : memberLimit > 0 ? `User seats: ${memberCount} of ${memberLimit} used.` : `User seats: ${memberCount} used · no fixed limit.`}
-          {atMemberLimit ? " Upgrade your plan to add another user." : ""}
+          {atMemberLimit ? " Upgrade your plan to add another user." : ""} <span className="mx-2 text-gray-300" aria-hidden="true">·</span>{teamMembers.length} members <span className="mx-2 text-gray-300" aria-hidden="true">·</span>{adminCount} admins <span className="mx-2 text-gray-300" aria-hidden="true">·</span>{invitations.length} pending invitations
         </div>
         <div className="page-heading">
           <div>
@@ -238,39 +238,6 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
             {message.text}
           </p>
         )}
-
-        <div className="grid gap-3 sm:grid-cols-3">
-          <article className="kpi-card panel kpi-tone-brand">
-            <div className="kpi-body">
-              <span className="kpi-icon"><Users size={20} /></span>
-              <div className="kpi-copy">
-                <span className="kpi-label">Team members</span>
-                <strong className="kpi-value">{teamMembers.length.toLocaleString()}</strong>
-                <span className="kpi-hint">People with workspace access</span>
-              </div>
-            </div>
-          </article>
-          <article className="kpi-card panel kpi-tone-success">
-            <div className="kpi-body">
-              <span className="kpi-icon"><ShieldCheck size={20} /></span>
-              <div className="kpi-copy">
-                <span className="kpi-label">Administrators</span>
-                <strong className="kpi-value">{adminCount.toLocaleString()}</strong>
-                <span className="kpi-hint">Can manage team and settings</span>
-              </div>
-            </div>
-          </article>
-          <article className="kpi-card panel kpi-tone-warning">
-            <div className="kpi-body">
-              <span className="kpi-icon"><Mail size={20} /></span>
-              <div className="kpi-copy">
-                <span className="kpi-label">Pending invitations</span>
-                <strong className="kpi-value">{invitations.length.toLocaleString()}</strong>
-                <span className="kpi-hint">Awaiting acceptance</span>
-              </div>
-            </div>
-          </article>
-        </div>
 
         <div className="section-header">
           <div>
