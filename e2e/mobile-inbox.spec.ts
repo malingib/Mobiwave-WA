@@ -16,7 +16,7 @@ const tenantMembership = [{
   tenants: { id: "e2e-tenant-1", name: "Demo Business", slug: "demo-business" },
 }];
 
-const backendData = new WeakMap<Page, { createdNotes: Array<Record<string, unknown>>; sentMessages: Array<Record<string, unknown>>; createdContacts: Array<Record<string, unknown>> }>();
+const backendData = new WeakMap<Page, { createdNotes: Array<Record<string, unknown>>; sentMessages: Array<Record<string, unknown>>; createdContacts: Array<Record<string, unknown>>; createdMemberships: Array<Record<string, unknown>> }>();
 
 const conversation = {
   id: "e2e-conversation-1",
@@ -45,6 +45,7 @@ async function mockBackend(page: Page, role = "admin") {
   const createdNotes: Array<Record<string, unknown>> = [];
   const sentMessages: Array<Record<string, unknown>> = [];
   const createdContacts: Array<Record<string, unknown>> = [];
+  const createdMemberships: Array<Record<string, unknown>> = [];
   let alertRead = false;
 
   await page.route("**/auth/v1/**", async (route) => {
@@ -143,9 +144,19 @@ async function mockBackend(page: Page, role = "admin") {
       return json(route, [], 201);
     }
     if (table === "messages") return json(route, []);
+    if (table === "contact_groups") return json(route, [{
+      id: "e2e-group-vip", name: "VIP", description: "Priority customers",
+      contact_group_members: [{ count: 0 }],
+    }]);
+    if (table === "contact_group_members" && request.method() === "POST") {
+      const payload = request.postDataJSON();
+      createdMemberships.push(...(Array.isArray(payload) ? payload : [payload]) as Array<Record<string, unknown>>);
+      return json(route, [], 201);
+    }
+    if (table === "contact_group_members") return json(route, []);
     if (table === "contacts" && request.method() === "POST") {
       createdContacts.push(request.postDataJSON() as Record<string, unknown>);
-      return json(route, [], 201);
+      return json(route, [{ id: "e2e-contact-1" }], 201);
     }
     if (table === "contacts") return json(route, []);
     return json(route, []);
@@ -177,7 +188,7 @@ async function mockBackend(page: Page, role = "admin") {
     return json(route, { success: true });
   });
 
-  const data = { createdNotes, sentMessages, createdContacts };
+  const data = { createdNotes, sentMessages, createdContacts, createdMemberships };
   backendData.set(page, data);
   return data;
 }
@@ -374,6 +385,34 @@ test("workspace sidebar omits Alerts while the notification centre remains acces
   await navigateTo(page, "Alerts");
   await expect(page.getByRole("heading", { name: "Alerts", exact: true })).toBeVisible();
   await expect(page.locator(".page-crumbs").getByText("Demo Business")).toBeVisible();
+});
+
+test("a newly created contact can be assigned to selected groups without changing consent", async ({ page }) => {
+  const { createdContacts, createdMemberships } = backendData.get(page)!;
+  await signIn(page);
+  await navigateTo(page, "Contacts");
+
+  await page.locator('.field').filter({ hasText: "Phone number (E.164)" }).locator("input").fill("+254733445566");
+  await page.locator('input[placeholder="Customer name"]').fill("VIP Customer");
+  await page.getByRole("checkbox", { name: "VIP" }).check();
+  await page.getByRole("button", { name: /Add contact/ }).click();
+
+  await expect(page.getByText("Contact added and assigned to selected group(s).")).toBeVisible();
+  await expect.poll(() => createdContacts.length).toBe(1);
+  await expect.poll(() => createdMemberships.length).toBe(1);
+  expect(createdContacts[0]).toMatchObject({
+    tenant_id: "e2e-tenant-1",
+    phone_e164: "+254733445566",
+    consent_status: "unknown",
+    consent_source: null,
+    consent_at: null,
+  });
+  expect(createdMemberships[0]).toMatchObject({
+    tenant_id: "e2e-tenant-1",
+    group_id: "e2e-group-vip",
+    contact_id: "e2e-contact-1",
+    added_by: user.id,
+  });
 });
 
 test("adding a contact without claiming consent stores an unknown consent state", async ({ page }) => {
