@@ -68,6 +68,12 @@ export default function Overview({
     catch { setShowOnboarding(true); }
   }, [onboardingDismissKey]);
 
+  useEffect(() => {
+    const reopenChecklist = () => setShowOnboarding(true);
+    window.addEventListener("mobiwave-wa:show-onboarding", reopenChecklist);
+    return () => window.removeEventListener("mobiwave-wa:show-onboarding", reopenChecklist);
+  }, []);
+
   const visibleMessages = useMemo(() => dailyMessages.slice(-range), [dailyMessages, range]);
   const totals = useMemo(() => visibleMessages.reduce(
     (result, day) => ({ inbound: result.inbound + day.inbound, outbound: result.outbound + day.outbound }),
