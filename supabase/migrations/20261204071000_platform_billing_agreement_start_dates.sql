@@ -3,12 +3,19 @@
 create or replace function public.platform_billing_data_with_agreement_dates()
 returns jsonb
 language plpgsql
-security invoker
+security definer
 set search_path = public, pg_temp
 as $function$
 declare
   result jsonb;
 begin
+  if not exists (
+    select 1 from public.platform_admins
+    where user_id = (select auth.uid()) and role = 'owner'
+  ) then
+    raise exception 'Platform owner access required' using errcode = '42501';
+  end if;
+
   result := public.platform_billing_data();
 
   result := jsonb_set(
