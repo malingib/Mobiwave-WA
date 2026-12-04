@@ -5015,16 +5015,10 @@
     width: 2.15rem;
     height: 2.15rem;
     flex: none;
-    align-items: center;
-    justify-content: center;
-    border-radius: .65rem;
-    background: #5955d1;
-    color: #fff;
-    font-size: .72rem;
-    font-weight: 800;
-    letter-spacing: -.04em;
+    border-radius: .55rem;
+    object-fit: contain;
   }
-  .app-shell > aside.sidebar-collapsed .sidebar-compact-mark { display: inline-flex; }
+  .app-shell > aside.sidebar-collapsed .sidebar-compact-mark { display: block; }
   .app-shell > aside.sidebar-collapsed .sidebar-brand-row .sidebar-collapse-toggle { margin-left: auto; }
   .app-shell > aside.sidebar-collapsed .sidebar-brand-row { position: relative; }
   .app-shell > aside.sidebar-collapsed .sidebar-brand-row .sidebar-full-brand { display: none; }
