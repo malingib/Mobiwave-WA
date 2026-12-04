@@ -249,28 +249,6 @@ export default function Overview({
         </WidgetCard>
       </div>
 
-      {metrics && (
-        <section className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
-          <div>
-            <p className="text-sm font-semibold text-text">Messaging setup</p>
-            <p className="mt-0.5 text-xs text-text-muted">Three essentials for compliant campaign sending.</p>
-          </div>
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            <span className={"inline-flex items-center gap-2 text-xs " + (whatsappConnected ? "text-success" : "text-text-muted")}>
-              <span className={"h-1.5 w-1.5 rounded-full " + (whatsappConnected ? "bg-success" : "bg-ink-300")} />
-              WhatsApp {whatsappConnected ? "connected" : "not connected"}
-            </span>
-            <span className={"inline-flex items-center gap-2 text-xs " + (approvedTemplates > 0 ? "text-success" : "text-text-muted")}>
-              <span className={"h-1.5 w-1.5 rounded-full " + (approvedTemplates > 0 ? "bg-success" : "bg-ink-300")} />
-              Templates {approvedTemplates > 0 ? "approved" : "not approved"}
-            </span>
-            <span className={"inline-flex items-center gap-2 text-xs " + (optedIn > 0 ? "text-success" : "text-text-muted")}>
-              <span className={"h-1.5 w-1.5 rounded-full " + (optedIn > 0 ? "bg-success" : "bg-ink-300")} />
-              Audience {optedIn > 0 ? "ready" : "not ready"}
-            </span>
-          </div>
-        </section>
-      )}
     </div>
   );
 }
