@@ -44,6 +44,20 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
+    if (!showAddModal && !showInviteModal && !showRoleModal && !showRemoveModal) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || processing) return;
+      setShowAddModal(false);
+      setShowInviteModal(false);
+      setShowRoleModal(false);
+      setShowRemoveModal(false);
+      setSelectedMember(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [showAddModal, showInviteModal, showRoleModal, showRemoveModal, processing]);
+
+  useEffect(() => {
     fetchRequestId.current += 1;
     mutationRequestId.current += 1;
     setTenantId(activeTenantId);
@@ -318,7 +332,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
 
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(12,36,60,0.45)] p-4">
-          <div className="panel w-full max-w-md p-6">
+          <div role="dialog" aria-modal="true" aria-label="Add team member dialog" role="dialog" aria-modal="true" aria-label="Invite team member dialog" role="dialog" aria-modal="true" aria-label="Edit team member role dialog" role="dialog" aria-modal="true" aria-label="Remove team member dialog" className="panel w-full max-w-md p-6">
             <div className="section-header">
               <div><h2>Add team member</h2><p>Add an existing MobiWave user to this workspace.</p></div>
               <button type="button" className="icon-btn" aria-label="Close add member dialog" onClick={() => setShowAddModal(false)}><span aria-hidden>×</span></button>
@@ -327,7 +341,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
             <div className="flex flex-col gap-4">
               <div className="field">
                 <label>Email address</label>
-                <input type="email" value={newMemberEmail} onChange={(e) => setNewMemberEmail(e.target.value)} placeholder="teammate@company.co.ke" />
+                <input type="email" autoFocus value={newMemberEmail} onChange={(e) => setNewMemberEmail(e.target.value)} placeholder="teammate@company.co.ke" />
               </div>
               <div className="field">
                 <label>Role</label>
@@ -359,7 +373,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
             <div className="flex flex-col gap-4">
               <div className="field">
                 <label>Email address</label>
-                <input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="teammate@company.co.ke" />
+                <input type="email" autoFocus value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="teammate@company.co.ke" />
               </div>
               <div className="field">
                 <label>Role</label>
