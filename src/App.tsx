@@ -461,16 +461,15 @@ export default function App() {
   }, [mobileNavOpen]);
   
   useEffect(() => {
+    if (!alertsDropdownOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
-      if (alertsDropdownOpen && !(event.target as Element).closest('.alerts-dropdown') && !(event.target as Element).closest('button[aria-label="Open alerts"]')) {
-        setAlertsDropdownOpen(false);
-      }
+      const target = event.target;
+      if (target instanceof Element && !target.closest(".alerts-dropdown") && !target.closest('button[aria-controls="workspace-notification-dropdown"]')) setAlertsDropdownOpen(false);
     };
-    
-    if (alertsDropdownOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-      return () => document.removeEventListener('mousedown', handleClickOutside);
-    }
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setAlertsDropdownOpen(false); };
+    document.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("keydown", closeOnEscape);
+    return () => { document.removeEventListener("mousedown", handleClickOutside); window.removeEventListener("keydown", closeOnEscape); };
   }, [alertsDropdownOpen]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1252,11 +1251,7 @@ export default function App() {
     setAlertsDropdownOpen(false);
   };
   
-  const handleMarkAsRead = () => {
-    if (notificationUnread > 0) {
-      markAllNotificationsRead();
-    }
-  };
+
   const loadInbox = useCallback(async (limit = conversationLimit, append = false) => {
     const requestId = ++inboxRequestId.current;
     if (!supabase || !tenantId || !user) return;
@@ -2408,8 +2403,10 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
             <button 
               type="button" 
               className="icon-btn relative" 
-              aria-label="Open alerts" 
-              onClick={() => setAlertsDropdownOpen(!alertsDropdownOpen)}
+              aria-label={"Notifications" + (notificationUnread > 0 ? ", " + notificationUnread + " unread" : "")}
+              aria-expanded={alertsDropdownOpen}
+              aria-controls="workspace-notification-dropdown"
+              onClick={() => { const opening = !alertsDropdownOpen; setAlertsDropdownOpen(opening); if (opening) void loadNotifications(); }}
             >
               <Bell size={17} />
               {notificationUnread > 0 && (
