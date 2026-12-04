@@ -941,7 +941,8 @@ export default function App() {
     if (!supabase || !tenantId) { setContacts([]); setContactHasMore(false); setTotalContacts(0); setContactsLoading(false); return; }
     setContactsLoading(true);
     const start = contactPage * 100;
-    let query = supabase.from("contacts").select("id,phone_e164,display_name,consent_status,consent_source,consent_at,opted_out_at", { count: "exact" }).eq("tenant_id", tenantId).order("created_at", { ascending: false }).range(start, start + 99);
+    let query = supabase.from("contacts").select(contactGroupFilter === "all" ? "id,phone_e164,display_name,consent_status,consent_source,consent_at,opted_out_at" : "id,phone_e164,display_name,consent_status,consent_source,consent_at,opted_out_at,contact_group_members!inner(group_id)", { count: "exact" }).eq("tenant_id", tenantId).order("created_at", { ascending: false }).range(start, start + 99);
+    if (contactGroupFilter !== "all") query = query.eq("contact_group_members.group_id", contactGroupFilter);
     const term = debouncedContactSearch.trim().replace(/[(),.*%_\\]/g, " ").trim();
     if (term) query = query.or(`display_name.ilike.%${term}%,phone_e164.ilike.%${term}%`);
     try {
@@ -975,7 +976,7 @@ export default function App() {
     } finally {
       if (requestId === contactsRequestId.current) setContactsLoading(false);
     }
-  }, [tenantId, contactPage, debouncedContactSearch]);
+  }, [tenantId, contactPage, debouncedContactSearch, contactGroupFilter]);
   useEffect(() => { void loadContacts(); }, [loadContacts]);
 
   async function createContactGroup(event: FormEvent) {
