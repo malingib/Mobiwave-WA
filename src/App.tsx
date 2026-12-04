@@ -861,7 +861,7 @@ export default function App() {
     setSelectedCampaign(null); setCampaignCounts(null); setCampaignCountsLoading(false); setCampaignCountsError(""); setCampaignFailures([]);
     setSelectedConversation(""); setConversationLimit(100); setConversationHasMore(false); setMessageHasMore(false); setLoadingOlderMessages(false);
     setContactSearch(""); setDebouncedContactSearch(""); setCampaignSearch(""); setDebouncedCampaignSearch(""); setCampaignRecipientsPage(0);
-    setCampaignContacts([]); setCampaignTemplate(""); setCampaignVariableValues({}); setCampaignScheduledAt(""); setCampaignName("");
+    setCampaignContacts([]); setCampaignTemplate(""); setCampaignVariableValues({}); setCampaignScheduledAt(""); setCampaignName(""); setShowCampaignComposer(false);
     setConsentTarget(""); setConsentRecordSource(""); setSearchContactHistory(null);
     setReplyText(""); setSelectedFile(null); setUploadedMediaId(""); setUploadedMediaToken(""); setUploadProgress(null); setPendingSendKey(null); setComposerMode("reply");
     setMetaPhoneId(""); setMetaWabaId(""); setMetaWabaTimezone("Africa/Nairobi"); setMetaStatus(null);
@@ -1754,6 +1754,7 @@ export default function App() {
       setCampaignContacts([]);
       setCampaignVariableValues({});
       setCampaignScheduledAt("");
+      setShowCampaignComposer(false);
       setNotice(scheduledAt
         ? "Campaign scheduled for " + scheduledAt.toLocaleString() + " with " + chosen.length + " selected contacts. It will start automatically and send in batches."
         : "Campaign draft created with " + chosen.length + " selected contacts. Consent is checked again immediately before sending.");
