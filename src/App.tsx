@@ -2376,12 +2376,14 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
           </button>
         </div>
       </header>
-      <div className="page-crumbs" aria-label="Breadcrumb">
-        <span>Home</span>
-        <ChevronRight aria-hidden />
-        {activeTenant && <><span>{activeTenant.name}</span><ChevronRight aria-hidden /></>}
-        <strong>{view}</strong>
-      </div>
+      {view !== "Overview" && (
+        <div className="page-crumbs" aria-label="Breadcrumb">
+          <span>Home</span>
+          <ChevronRight aria-hidden />
+          {activeTenant && <><span>{activeTenant.name}</span><ChevronRight aria-hidden /></>}
+          <strong>{view}</strong>
+        </div>
+      )}
       {view === "Overview" && <section className="content"><Suspense fallback={<div className="panel" role="status">Loading overview…</div>}>
         <Overview
           key={tenantId}
