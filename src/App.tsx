@@ -2265,15 +2265,17 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
         >
           <Menu size={19} />
         </button>
-        <div className="topbar-search">
-          <Search size={15}/>
-          <input
-            aria-label="Search contacts"
-            value={contactSearch}
-            onChange={(e) => { setContactSearch(e.target.value); setContactPage(0); if (view !== "Contacts") goTo("Contacts"); }}
-            placeholder="Search contacts…"
-          />
-        </div>
+        {view !== "Contacts" && (
+          <div className="topbar-search">
+            <Search size={15}/>
+            <input
+              aria-label="Search contacts"
+              value={contactSearch}
+              onChange={(e) => { setContactSearch(e.target.value); setContactPage(0); if (view !== "Contacts") goTo("Contacts"); }}
+              placeholder="Search contacts…"
+            />
+          </div>
+        )}
         <div className="top-actions">
           <span className={metaStatus?.enabled && metaStatus?.verified ? "environment is-connected" : "environment is-disconnected"}>
             <span className="status-dot" /> {metaStatus?.enabled && metaStatus?.verified ? "WhatsApp connected" : "WhatsApp not connected"}
