@@ -1626,6 +1626,7 @@ export default function App() {
     const parameters = getTemplateParameters(parts, campaignVariableValues);
     const scheduledAt = campaignScheduledAt ? new Date(campaignScheduledAt) : null;
     if (scheduledAt && Number.isNaN(scheduledAt.getTime())) { setNotice("Choose a valid schedule date and time."); return; }
+    if (scheduledAt && scheduledAt.getTime() <= Date.now()) { setNotice("Choose a future date and time, or leave scheduling blank to create a manual draft."); return; }
     setBusy(true);
     const { data: campaign, error } = await supabase.from("campaigns").insert({ tenant_id: tenantId, name: campaignName.trim(), template_id: campaignTemplate, template_parameters: parameters, created_by: user.id, status: "draft", scheduled_at: scheduledAt ? scheduledAt.toISOString() : null }).select("id").single();
     if (error) { setBusy(false); setNotice(error.message); return; }
