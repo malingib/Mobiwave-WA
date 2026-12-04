@@ -143,12 +143,18 @@ const BillingPage: React.FC<BillingPageProps> = ({ tenantId }) => {
         </div>
         {error && <div className="notice error" role="alert">{error}</div>}
         {checkoutError && <div className="notice error" role="alert">{checkoutError}</div>}
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <article className="kpi-card panel kpi-tone-success"><div className="kpi-body"><span className="kpi-icon"><CreditCard size={20} /></span><div className="kpi-copy"><span className="kpi-label">Subscription</span><strong className="kpi-value">{subscriptionLabel}</strong><span className="kpi-hint">Workspace subscription status</span></div></div></article>
-          <article className="kpi-card panel kpi-tone-brand"><div className="kpi-body"><span className="kpi-icon"><Wallet size={20} /></span><div className="kpi-copy"><span className="kpi-label">Current plan</span><strong className="kpi-value">{tenant?.subscription_tier_name ?? 'No plan'}</strong><span className="kpi-hint">{tenant?.subscription_monthly_price_minor != null ? money(tenant.subscription_monthly_price_minor, tenant.subscription_currency || 'KES') + ' / month' : 'Contact MobiWave to select a plan'}</span></div></div></article>
-          <article className="kpi-card panel kpi-tone-warning"><div className="kpi-body"><span className="kpi-icon"><CalendarClock size={20} /></span><div className="kpi-copy"><span className="kpi-label">Renewal date</span><strong className="kpi-value">{date(tenant?.subscription_period_ends)}</strong><span className="kpi-hint">Current subscription period end</span></div></div></article>
-          <article className="kpi-card panel kpi-tone-brand"><div className="kpi-body"><span className="kpi-icon"><MessageSquare size={20} /></span><div className="kpi-copy"><span className="kpi-label">Meta messages left</span><strong className="kpi-value">{tenant?.tenant_meta_allowance ? tenant.tenant_meta_allowance.free_service_remaining.toLocaleString() : "Unavailable"}</strong><span className="kpi-hint">{tenant?.tenant_meta_allowance ? `Resets ${date(tenant.tenant_meta_allowance.period_end)}` : "Meta allowance could not be verified"}</span></div></div></article>
-        </div>
+        <section className="panel flex flex-wrap items-start justify-between gap-5 p-5" aria-labelledby="subscription-summary-title">
+          <div className="min-w-0">
+            <span className="eyebrow">MobiWave subscription</span>
+            <h2 id="subscription-summary-title" className="mt-1 text-lg font-semibold">{tenant?.subscription_tier_name ?? 'No active plan'}</h2>
+            <p className="mt-1 text-sm text-gray-600">{tenant?.subscription_monthly_price_minor != null ? money(tenant.subscription_monthly_price_minor, tenant.subscription_currency || 'KES') + ' per month' : 'Contact MobiWave to select a subscription plan.'}</p>
+          </div>
+          <div className="flex flex-wrap gap-x-8 gap-y-3">
+            <div><span className="block text-xs text-gray-500">Status</span><strong className="text-sm">{subscriptionLabel}</strong></div>
+            <div><span className="block text-xs text-gray-500">Current period ends</span><strong className="text-sm">{date(tenant?.subscription_period_ends)}</strong></div>
+            <div><span className="block text-xs text-gray-500">Meta free messages remaining</span><strong className="text-sm">{tenant?.tenant_meta_allowance ? tenant.tenant_meta_allowance.free_service_remaining.toLocaleString() : 'Unavailable'}</strong></div>
+          </div>
+        </section>
         <div className="billing-note"><strong>Subscription billing:</strong> Your monthly platform subscription is billed by MobiWave. Meta messaging charges are separate and billed by WhatsApp according to Meta’s published rates. Optional integration assistance is billed only if you request it and approve a separate quote.</div>
         <section className="panel form-panel mt-6" aria-labelledby="billing-contact-title">
           <div className="section-header"><div><h2 id="billing-contact-title">Billing contact</h2><p>Invoices use your saved billing details, or your verified workspace registration email when no separate billing email is recorded.</p></div></div>
