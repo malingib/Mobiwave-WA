@@ -201,6 +201,12 @@ test("platform owner sees a separate client-workspace console instead of the cli
 
 test("platform owner can navigate tenant details and open the matching billing editor", async ({ page }) => {
   await mockPlatformBackend(page);
+  let savedAgreementStartDate = "";
+  await page.route("**/rest/v1/rpc/platform_billing_save_customer", async (route) => {
+    const payload = route.request().postDataJSON() as { p_starts_on?: string };
+    savedAgreementStartDate = payload.p_starts_on ?? "";
+    await json(route, "client-1");
+  });
   await signIn(page);
 
   await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
@@ -219,6 +225,9 @@ test("platform owner can navigate tenant details and open the matching billing e
   await expect(page.getByRole("heading", { name: "Acme Retail", exact: true })).toBeVisible();
   await expect(page.getByLabel("Legal / billing name *")).toHaveValue("Acme Retail");
   await expect(page.getByLabel("Agreement start date")).toHaveValue("2026-09-12");
+  await page.getByLabel("Agreement status").selectOption("paused");
+  await page.getByRole("button", { name: "Save client" }).click();
+  await expect.poll(() => savedAgreementStartDate).toBe("2026-09-12");
 });
 
 test("platform owner can edit tenant company profile and audited account designations", async ({ page }) => {
