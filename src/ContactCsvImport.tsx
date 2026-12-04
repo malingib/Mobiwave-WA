@@ -99,6 +99,7 @@ export default function ContactCsvImport({ tenantId, groups, onImported }: { ten
     setBusy(true);
     setError("");
     setMessage("");
+    let contactsImported = false;
     try {
       const payload = prepared.valid.map((row) => ({
         tenant_id: tenantId,
@@ -118,6 +119,7 @@ export default function ContactCsvImport({ tenantId, groups, onImported }: { ten
         .upsert(payload, { onConflict: "tenant_id,phone_e164", ignoreDuplicates: true })
         .select("id");
       if (dbError) throw dbError;
+      contactsImported = true;
       let groupAssignmentMessage = "";
       if (groupIds.length) {
         const { data: { user }, error: userError } = await client.auth.getUser();
@@ -149,7 +151,9 @@ export default function ContactCsvImport({ tenantId, groups, onImported }: { ten
       );
       onImported();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Import failed.");
+      const detail = cause instanceof Error ? cause.message : "Unexpected error.";
+      setError(contactsImported ? "Contacts were imported, but group assignment could not be completed: " + detail : "Import failed: " + detail);
+      if (contactsImported) onImported();
     } finally {
       setBusy(false);
     }
