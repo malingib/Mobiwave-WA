@@ -4265,12 +4265,34 @@
   }
   
   .alert-item {
+    display: block;
+    width: 100%;
     padding: 0.75rem;
+    border: 0;
     border-radius: var(--radius-control);
+    background: transparent;
+    color: inherit;
+    text-align: left;
     cursor: pointer;
+    font: inherit;
     transition: background-color 0.14s ease;
     margin-bottom: 0.5rem;
   }
+  .alert-item:focus-visible, .alerts-refresh:focus-visible, .alerts-dropdown-action:focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+  .alert-item-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .6rem; }
+  .alert-body { display: block; margin-top: .25rem; color: var(--color-text-muted); font-size: .75rem; line-height: 1.45; }
+  .alert-mark-read { display: block; margin-top: .45rem; color: var(--color-brand-700); font-size: .68rem; font-weight: 650; }
+  .alerts-dropdown-subtitle { margin: .2rem 0 0; color: var(--color-text-faint); font-size: .72rem; }
+  .alerts-refresh { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border: 0; border-radius: .5rem; background: transparent; color: var(--color-text-muted); cursor: pointer; }
+  .alerts-refresh:hover { background: var(--color-raised); color: var(--color-text); }
+  .alerts-refresh:disabled { opacity: .55; cursor: wait; }
+  .alerts-dropdown-state { display: flex; min-height: 9rem; flex-direction: column; align-items: center; justify-content: center; gap: .55rem; padding: 1.5rem; color: var(--color-text-muted); text-align: center; font-size: .78rem; }
+  .alerts-dropdown-state strong { color: var(--color-text); font-size: .85rem; }
+  .alerts-dropdown-state button { border: 0; background: transparent; color: var(--color-brand-700); font-weight: 650; cursor: pointer; }
+  .alerts-dropdown-error { color: var(--color-danger-700); }
   
   .alert-item:last-child {
     margin-bottom: 0;
@@ -4284,6 +4306,8 @@
     background: var(--color-brand-50);
     border-left: 3px solid var(--color-brand-600);
   }
+  .alert-item.read { cursor: default; }
+  .alert-item.read:hover { background: var(--color-raised); }
   
   .alert-content {
     display: flex;
