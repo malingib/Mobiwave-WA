@@ -2147,6 +2147,7 @@ export default function App() {
   const filteredContacts = contactGroupFilter === "all" ? contacts : contacts.filter((contact) => (contactGroupMembers[contact.id] ?? []).includes(contactGroupFilter));
   // The overview RPC returns the tenant-wide unread total; the loaded conversation array is only a paginated window.
   const unreadCount = overviewMetrics?.conversations.unread ?? conversations.filter((conversation) => conversation.unread).length;
+  const unreadCountIsTotal = Boolean(overviewMetrics);
   const orderedNotifications = [...notifications.filter((item) => !item.read_at), ...notifications.filter((item) => item.read_at)]
     .sort((a, b) => Number(Boolean(a.read_at)) - Number(Boolean(b.read_at)) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   const visibleNotifications = orderedNotifications.slice(0, 4);
@@ -2337,7 +2338,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
                 <item.icon size={18} />
                 <span>{item.label}</span>
                 {item.label === "Inbox" && unreadCount > 0 && (
-                  <span className="nav-count" aria-label={unreadCount + " unread conversations"} title={unreadCount + " unread conversations"}>{unreadCount > 99 ? "99+" : unreadCount}</span>
+                  <span className="nav-count" aria-label={unreadCount + (unreadCountIsTotal ? " unread conversations in workspace" : " unread conversations loaded")} title={unreadCount + (unreadCountIsTotal ? " unread conversations in workspace" : " unread conversations in loaded list")}>{unreadCount > 99 ? "99+" : unreadCount}</span>
                 )}
                 {!available && <LockKeyhole className="ml-auto" size={13} aria-label={tenantPlanError ? "Plan verification unavailable" : "Not included in tier"} />}
               </button>;
@@ -2585,7 +2586,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
         <div className="inbox-page-header"><div><h1>Inbox</h1><p>{metaStatus?.display_phone_number ? `WhatsApp conversations for ${metaStatus.display_phone_number}` : "Conversations with your WhatsApp contacts"}</p></div></div>
         <div className={selectedConversation ? "inbox-layout has-selection" : "inbox-layout"}>
           <div className="conversation-list">
-            <div className="inbox-list-title"><strong>Conversations</strong><span>{filteredConversations.length} loaded · {unreadCount} unread in workspace</span></div>
+            <div className="inbox-list-title"><strong>Conversations</strong><span>{filteredConversations.length} loaded · {unreadCount} unread {unreadCountIsTotal ? "in workspace" : "loaded"}</span></div>
             <div className="inbox-filters">
               <div className="search-field"><Search size={14}/><input aria-label="Search conversations" value={conversationSearch} onChange={e=>setConversationSearch(e.target.value)} placeholder="Search name or phone"/></div>
               <div className="inbox-filter-row">
