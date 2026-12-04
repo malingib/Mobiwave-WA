@@ -230,6 +230,28 @@ test("platform owner can navigate tenant details and open the matching billing e
   await expect.poll(() => savedAgreementStartDate).toBe("2026-09-12");
 });
 
+test("billing editor persists agreement date changes while preserving the current plan and status", async ({ page }) => {
+  await mockPlatformBackend(page);
+  let savedCustomerPayload: { p_starts_on?: string; p_tier_id?: string | null; p_subscription_status?: string | null } | null = null;
+  await page.route("**/rest/v1/rpc/platform_billing_save_customer", async (route) => {
+    savedCustomerPayload = route.request().postDataJSON() as typeof savedCustomerPayload;
+    await json(route, "client-1");
+  });
+  await signIn(page);
+
+  await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
+  await page.getByRole("tab", { name: "Billing" }).click();
+  await page.getByRole("button", { name: /Manage billing & plan/ }).click();
+  await expect(page.getByLabel("Agreement start date")).toHaveValue("2026-09-12");
+
+  await page.getByLabel("Agreement start date").fill("2026-09-15");
+  await page.getByRole("button", { name: "Save client" }).click();
+
+  await expect.poll(() => savedCustomerPayload?.p_starts_on).toBe("2026-09-15");
+  await expect.poll(() => savedCustomerPayload?.p_tier_id).toBe("tier-basic");
+  await expect.poll(() => savedCustomerPayload?.p_subscription_status).toBe("active");
+});
+
 test("platform owner can edit tenant company profile and audited account designations", async ({ page }) => {
   await mockPlatformBackend(page);
   await signIn(page);
