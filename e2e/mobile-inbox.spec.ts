@@ -511,6 +511,10 @@ test("agent role can work in the inbox but cannot access administrative contact,
   await navigateTo(page, "Campaigns");
   await expect(page.getByRole("heading", { name: "Campaigns", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Create campaign", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Create campaign", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Create campaign", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Create campaign", exact: true })).toHaveCount(0);
 
   await navigateTo(page, "Integrations");
   await expect(page.getByText("WhatsApp Business Platform", { exact: true })).toBeVisible();
