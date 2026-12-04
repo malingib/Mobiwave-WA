@@ -344,7 +344,8 @@ test("late tenant profile refresh cannot replace the newly selected workspace", 
   await expect(page.getByRole("button", { name: "Save company profile" })).toBeEnabled();
 
   releaseProfileSave();
-  await expect(page.getByText("Bluewave Workspace Details", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Company profile", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save company profile" })).toBeEnabled();
   await expect(page.getByRole("heading", { name: "Bluewave Logistics", exact: true })).toBeVisible();
 });
 
