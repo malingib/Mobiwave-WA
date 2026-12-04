@@ -332,7 +332,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
 
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(12,36,60,0.45)] p-4">
-          <div role="dialog" aria-modal="true" aria-label="Add team member dialog" role="dialog" aria-modal="true" aria-label="Invite team member dialog" role="dialog" aria-modal="true" aria-label="Edit team member role dialog" role="dialog" aria-modal="true" aria-label="Remove team member dialog" className="panel w-full max-w-md p-6">
+          <div role="dialog" aria-modal="true" aria-label="Add team member dialog" className="panel w-full max-w-md p-6">
             <div className="section-header">
               <div><h2>Add team member</h2><p>Add an existing MobiWave user to this workspace.</p></div>
               <button type="button" className="icon-btn" aria-label="Close add member dialog" onClick={() => setShowAddModal(false)}><span aria-hidden>×</span></button>
@@ -364,7 +364,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
 
       {showInviteModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(12,36,60,0.45)] p-4">
-          <div className="panel w-full max-w-md p-6">
+          <div role="dialog" aria-modal="true" aria-label="Invite team member dialog" className="panel w-full max-w-md p-6">
             <div className="section-header">
               <div><h2>Invite team member</h2><p>Send an email invitation to join this workspace.</p></div>
               <button type="button" className="icon-btn" aria-label="Close invite dialog" onClick={() => setShowInviteModal(false)}><span aria-hidden>×</span></button>
@@ -395,7 +395,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
 
       {showRoleModal && selectedMember && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(12,36,60,0.45)] p-4">
-          <div className="panel w-full max-w-md p-6">
+          <div role="dialog" aria-modal="true" aria-label="Edit team member role dialog" className="panel w-full max-w-md p-6">
             <div className="section-header">
               <div><h2>Edit role</h2><p>{selectedMember.users.email}</p></div>
               <button type="button" className="icon-btn" aria-label="Close edit role dialog" onClick={() => setShowRoleModal(false)}><span aria-hidden>×</span></button>
@@ -420,7 +420,7 @@ const TeamPage: React.FC<TeamPageProps> = ({ tenantId: activeTenantId, role: act
 
       {showRemoveModal && selectedMember && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(12,36,60,0.45)] p-4">
-          <div className="panel w-full max-w-md p-6">
+          <div role="dialog" aria-modal="true" aria-label="Remove team member dialog" className="panel w-full max-w-md p-6">
             <div className="section-header">
               <div><h2>Remove team member</h2><p>This action cannot be undone.</p></div>
               <button type="button" className="icon-btn" aria-label="Close remove member dialog" onClick={() => setShowRemoveModal(false)}><span aria-hidden>×</span></button>
