@@ -2235,15 +2235,9 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
         {!tenantPlanLoading && tenantPlan?.tier && !/enterprise/i.test(tenantPlan.tier.name) && (
           <a
             href="/pricing"
-            className="upgrade-card mb-2 block rounded-xl border border-brand-100 bg-brand-50 p-3 transition-colors hover:bg-brand-100"
+            className="mb-2 flex items-center justify-between rounded-md px-2 py-2 text-xs font-semibold text-brand-700 transition-colors hover:bg-raised"
           >
-            <strong className="block font-display text-[13px] font-bold text-text">Upgrade your plan</strong>
-            <span className="mt-1 block text-[11px] leading-relaxed text-text-muted">
-              Explore higher tiers, more messages, advanced analytics and priority support.
-            </span>
-            <span className="btn btn-primary btn-pill mt-3 h-8 w-full text-[11.5px]">
-              View plans <ArrowUpRight size={13} />
-            </span>
+            Compare plans <ArrowUpRight size={14} />
           </a>
         )}
         <div className="flex items-center gap-2.5 rounded-lg border border-hairline bg-raised p-2">
@@ -2281,12 +2275,12 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
           />
         </div>
         <span className="topbar-status-pill">
-          {metaStatus?.enabled && metaStatus?.verified ? "Open conversations" : "Setup required"}
+          {metaStatus?.enabled && metaStatus?.verified ? "Unread messages" : "Setup required"}
           <strong>{unreadCount ?? 0}</strong>
         </span>
         <div className="top-actions">
           <span className={metaStatus?.enabled && metaStatus?.verified ? "environment is-connected" : "environment is-disconnected"}>
-            <span className="status-dot" /> {metaStatus?.enabled ? "WhatsApp connected" : "WhatsApp not connected"}
+            <span className="status-dot" /> {metaStatus?.enabled && metaStatus?.verified ? "WhatsApp connected" : "WhatsApp not connected"}
           </span>
           <div className="relative">
             <button 
