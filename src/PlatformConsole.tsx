@@ -294,8 +294,11 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
         p_contact_phone: profileDraft.contactPhone.trim() || null,
       }), "Saving tenant profile");
       if (saveError) throw saveError;
+      // Do not start a refresh for a workspace whose editor has since closed
+      // or whose selection has changed. This also avoids unnecessary stale RPCs.
+      if (requestId !== profileMutationRequestRef.current || selectedTenantIdRef.current !== tenantId) return;
       const refreshed = await refreshTenantDetail(tenantId);
-      if (selectedTenantIdRef.current !== tenantId) return;
+      if (requestId !== profileMutationRequestRef.current || selectedTenantIdRef.current !== tenantId) return;
       setSelected((current) => current?.tenant_id === tenantId ? { ...current, name: refreshed.tenant.name } : current);
       setProfileSuccess("Company profile saved.");
       void load();
@@ -328,8 +331,9 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
         ? await withTimeout(supabase.rpc("platform_set_tenant_demo", { p_tenant_id: tenantId, p_is_demo: nextValue }), "Updating demo designation")
         : await withTimeout(supabase.rpc("platform_set_billing_exemption", { p_tenant_id: tenantId, p_exempt: nextValue }), "Updating billing exemption");
       if (result.error) throw result.error;
+      if (requestId !== adminMutationRequestRef.current || selectedTenantIdRef.current !== tenantId) return;
       await refreshTenantDetail(tenantId);
-      if (selectedTenantIdRef.current === tenantId) void load();
+      if (requestId === adminMutationRequestRef.current && selectedTenantIdRef.current === tenantId) void load();
     } catch (cause) {
       if (selectedTenantIdRef.current === tenantId) setAdminError(cause instanceof Error ? cause.message : "The " + action + " could not be updated.");
     } finally {
