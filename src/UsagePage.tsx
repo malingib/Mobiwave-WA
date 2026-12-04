@@ -165,7 +165,7 @@ const UsagePage: React.FC<UsagePageProps> = ({ tenantId }) => {
 
         {error && <div className="notice error" role="alert"><strong>Usage data unavailable</strong><p>{error}</p></div>}
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
           <KpiCard
             label="Free Meta service messages"
             value={metaAllowance?.connected ? formatNumber(metaUsed) : '—'}
@@ -177,31 +177,38 @@ const UsagePage: React.FC<UsagePageProps> = ({ tenantId }) => {
           </KpiCard>
           <KpiCard
             label="Outbound messages"
-            value={formatNumber(latest?.messages_sent || 0)}
+            value={latest ? formatNumber(latest.messages_sent) : "—"}
             hint="Messages recorded in the outbound ledger"
             icon={<Send size={20} />}
             tone="brand"
           />
           <KpiCard
             label="Inbound messages"
-            value={formatNumber(latest?.messages_received || 0)}
+            value={latest ? formatNumber(latest.messages_received) : "—"}
             hint="Messages received from contacts"
             icon={<MessageSquare size={20} />}
             tone="success"
           />
           <KpiCard
             label="API requests"
-            value={formatNumber(latest?.api_requests || 0)}
+            value={latest ? formatNumber(latest.api_requests) : "—"}
             hint="Authenticated Developer API requests"
             icon={<Code2 size={20} />}
             tone="brand"
           />
           <KpiCard
             label="Campaigns launched"
-            value={formatNumber(latest?.campaigns_launched || 0)}
+            value={latest ? formatNumber(latest.campaigns_launched) : "—"}
             hint="Campaigns with a recorded start time"
             icon={<Megaphone size={20} />}
             tone="warning"
+          />
+          <KpiCard
+            label="Templates created"
+            value={latest ? formatNumber(latest.templates_created) : "—"}
+            hint="Templates created in this reporting window"
+            icon={<FileText size={20} />}
+            tone="brand"
           />
         </div>
 
