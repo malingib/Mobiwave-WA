@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, Activity, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 
 /* Brand lockup used across sidebar, auth and error screens. */
 export function Brand({ compact = false, iconOnly = false, tone = "onLight" }: { compact?: boolean; iconOnly?: boolean; tone?: "onDark" | "onLight" }) {
@@ -25,7 +25,7 @@ export function PageHeading({ eyebrow, title, description, actions }: { eyebrow:
   return (
     <div className="page-heading">
       <div>
-        <div className="eyebrow"><Activity size={14} />{eyebrow}</div>
+        <div className="eyebrow">{eyebrow}</div>
         <h1>{title}</h1>
         <p className="page-description">{description}</p>
       </div>
