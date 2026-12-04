@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CalendarClock, CreditCard, MessageSquare, Wallet } from 'lucide-react';
+import { CreditCard } from 'lucide-react';
 import { supabase as supabaseClient } from './lib/supabase';
 import { MarketingChrome } from './components/MarketingChrome';
 import { Empty, Status } from './components/ui';
