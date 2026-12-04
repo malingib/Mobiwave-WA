@@ -425,7 +425,7 @@ test("CSV import assigns imported and existing matching contacts to selected gro
   await importer.locator("#contacts-csv").setInputFiles({
     name: "vip-customers.csv",
     mimeType: "text/csv",
-    buffer: Buffer.from("name,phone\\nCSV Customer,+254744556677\\n"),
+    buffer: Buffer.from("name,phone\nCSV Customer,+254744556677\n"),
   });
   await expect(importer.getByRole("checkbox", { name: "VIP" })).toBeVisible();
   await importer.getByRole("checkbox", { name: "VIP" }).check();
