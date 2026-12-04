@@ -2397,6 +2397,12 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
           </div>
         )}
         <div className="top-actions">
+          {metaStatus && !(metaStatus.enabled && metaStatus.verified) && (
+            <button type="button" className="topbar-connection-warning" onClick={() => goTo("Integrations")}>
+              <AlertCircle size={14} />
+              <span>{metaStatus.verified ? "Reconnect WhatsApp" : "Connect WhatsApp"}</span>
+            </button>
+          )}
           <div className="relative">
             <button 
               type="button" 
