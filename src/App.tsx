@@ -2391,8 +2391,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
             <input
               aria-label="Search contacts"
               value={contactSearch}
-              onFocus={() => { if (view !== "Contacts") goTo("Contacts"); }}
-              onChange={(e) => { setContactSearch(e.target.value); setContactPage(0); }}
+              onChange={(e) => { setContactSearch(e.target.value); setContactPage(0); goTo("Contacts"); }}
               placeholder="Search contacts…"
             />
           </div>
