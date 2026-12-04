@@ -139,7 +139,7 @@ async function mockPlatformBackend(
     }
     if (path.includes("/rpc/platform_billing_data")) return json(route, {
       tiers: [{ id: "tier-basic", name: "Basic", description: "Basic plan", currency: "KES", monthly_price_minor: 300000, setup_fee_minor: 500000, optional_setup_fee_minor: 0, active: true, slug: "basic", is_public: true, display_order: 1, featured: false, feature_highlights: [], feature_flags: { inbox: true, contacts: true, templates: true, campaigns: true, api: true, webhooks: false, ai: false, automations: false }, max_team_members: 1, monthly_message_limit: 10000, monthly_ai_request_limit: 0 }],
-      customers: [{ tenant_id: "client-1", name: "Acme Retail", slug: "acme-retail", billing_name: "Acme Retail", billing_email: "billing@acme.test", registration_email: "owner@acme.test", billing_reference: "", billing_address: "", notes: "", tier_id: "tier-basic", tier_name: "Basic", subscription_status: "active", currency: "KES", monthly_price_minor: 300000, invoice_count: 0, outstanding_minor: 0, paid_minor: 300000 }],
+      customers: [{ tenant_id: "client-1", name: "Acme Retail", slug: "acme-retail", billing_name: "Acme Retail", billing_email: "billing@acme.test", registration_email: "owner@acme.test", billing_reference: "", billing_address: "", notes: "", tier_id: "tier-basic", tier_name: "Basic", subscription_status: "active", currency: "KES", monthly_price_minor: 300000, starts_on: "2026-09-12", invoice_count: 0, outstanding_minor: 0, paid_minor: 300000 }],
       invoices: [],
     });
     const table = path.split("/").pop() ?? "";
@@ -218,6 +218,7 @@ test("platform owner can navigate tenant details and open the matching billing e
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Acme Retail", exact: true })).toBeVisible();
   await expect(page.getByLabel("Legal / billing name *")).toHaveValue("Acme Retail");
+  await expect(page.getByLabel("Agreement start date")).toHaveValue("2026-09-12");
 });
 
 test("platform owner can edit tenant company profile and audited account designations", async ({ page }) => {
