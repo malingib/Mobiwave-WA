@@ -2494,6 +2494,11 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
           </button>
         </div>
       </header>
+      <div className="page-crumbs" aria-label="Breadcrumb">
+        <span>{activeTenant?.name ?? "Workspace"}</span>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{view}</span>
+      </div>
 
       {view === "Overview" && <section className="content"><Suspense fallback={<div className="panel" role="status">Loading overview…</div>}>
         <Overview
