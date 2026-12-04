@@ -2518,17 +2518,17 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
       {view === "Contacts" && <section className="content"><PageHeading eyebrow="CUSTOMER DATA" title="Contacts" description="Store consent and suppression status before using contacts for campaigns."/>
         <div className="contact-groups-panel">
           <div className="contact-groups-heading"><div><h2>Contact groups</h2><p>Organise contacts into reusable audiences. A contact can belong to more than one group.</p></div><span>{contactGroups.length} group(s)</span></div>
-          {isAdmin && <form className="contact-group-create" onSubmit={createContactGroup}>
+          {isAdmin && <details className="contact-group-management"><summary>Manage groups</summary><form className="contact-group-create" onSubmit={createContactGroup}>
             <input aria-label="New group name" value={contactGroupName} onChange={(event) => setContactGroupName(event.target.value)} maxLength={80} required placeholder="e.g. Returning customers"/>
             <input aria-label="Group description (optional)" value={contactGroupDescription} onChange={(event) => setContactGroupDescription(event.target.value)} maxLength={280} placeholder="Description (optional)"/>
             <button className="secondary-button compact" type="submit" disabled={busy || !contactGroupName.trim()}><Plus size={14}/> Create group</button>
-          </form>}
+          </form></details>}
           <div className="contact-group-filters">
             <button type="button" className={contactGroupFilter === "all" ? "active" : ""} onClick={() => setContactGroupFilter("all")}>All contacts <span>{totalContacts}</span></button>
             {contactGroups.map((group) => <button type="button" key={group.id} className={contactGroupFilter === group.id ? "active" : ""} onClick={() => { setContactGroupFilter(group.id); setContactPage(0); }}>{group.name} <span>{group.contact_count}</span></button>)}
             {!contactGroups.length && <small>No groups created yet.</small>}
           </div>
-          {isAdmin && contactGroups.length > 0 && <div className="contact-group-manage-list">{contactGroups.map((group) => <div className="contact-group-manage-row" key={group.id}>
+          {isAdmin && contactGroups.length > 0 && <details className="contact-group-management"><summary>Edit or remove groups</summary><div className="contact-group-manage-list">{contactGroups.map((group) => <div className="contact-group-manage-row" key={group.id}>
             {editingContactGroup === group.id ? <form onSubmit={(event) => { event.preventDefault(); void saveContactGroupName(group); }}><input aria-label="Group name" maxLength={80} required value={editingContactGroupName} onChange={(event) => setEditingContactGroupName(event.target.value)}/><button type="submit" className="secondary-button compact">Save</button><button type="button" className="text-button" onClick={() => setEditingContactGroup("")}>Cancel</button></form> : <><span><strong>{group.name}</strong>{group.description && <small>{group.description}</small>}</span><div><button type="button" className="text-button" onClick={() => { setEditingContactGroup(group.id); setEditingContactGroupName(group.name); }}>Rename</button><button type="button" className="text-button danger" onClick={() => void deleteContactGroup(group)}>Delete</button></div></>}
           </div>)}</div>}
         </div>
