@@ -196,7 +196,7 @@ async function mockBackend(page: Page, role = "admin") {
 
 async function navigateTo(page: Page, label: string) {
   if (label === "Alerts") {
-    await page.getByRole("button", { name: "Open alerts" }).click();
+    await page.getByRole("button", { name: /^Notifications/ }).click();
     await page.locator(".alerts-dropdown-footer").getByRole("button", { name: "View all" }).click();
     return;
   }
@@ -528,6 +528,19 @@ test("workspace alerts show provider failure details and support acknowledgement
   await expect(page.getByText("Error code: 131026")).toBeVisible();
   await page.getByRole("button", { name: "Mark read" }).click();
   await expect(page.getByText("0 unread alerts")).toBeVisible();
+});
+
+test("notification dropdown keeps read history visible and uses the tenant unread total", async ({ page }) => {
+  await signIn(page);
+  await expect(page.locator("#primary-navigation .nav-item[aria-label='Inbox'] .nav-count")).toHaveText("2");
+  await expect(page.getByText("WhatsApp connected", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Notifications/ }).click();
+  await expect(page.getByText("WhatsApp delivery failed", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Mark notification read: WhatsApp delivery failed" }).click();
+  await expect(page.getByText("Recent notifications", { exact: true })).toBeVisible();
+  await expect(page.getByText("Meta could not deliver this message.")).toBeVisible();
+  await expect(page.locator(".alerts-dropdown")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Notifications/ })).toHaveAttribute("aria-expanded", "true");
 });
 
 test("restored tier-enabled inbox waits for plan verification without redirecting", async ({ page }, testInfo) => {
