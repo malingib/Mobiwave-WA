@@ -946,7 +946,7 @@ export default function App() {
     const term = debouncedContactSearch.trim().replace(/[(),.*%_\\]/g, " ").trim();
     if (term) query = query.or(`display_name.ilike.%${term}%,phone_e164.ilike.%${term}%`);
     try {
-      const { data, error, count } = await withTimeout(query, "Loading contacts");
+      const { data, error, count } = await withTimeout(query, "Loading contacts") as { data: any[] | null; error: { message: string } | null; count: number | null };
       if (requestId !== contactsRequestId.current) return;
       if (error) { setNotice("Could not load contacts: " + error.message); return; }
       const pageContacts = (data ?? []) as Contact[];
@@ -1051,7 +1051,7 @@ export default function App() {
     if (campaignRecipientGroupFilter !== "all") query = query.eq("contact_group_members.group_id", campaignRecipientGroupFilter);
     if (term) query = query.or(`display_name.ilike.%${term}%,phone_e164.ilike.%${term}%`);
     try {
-      const { data, error, count } = await withTimeout(query, "Loading campaign recipients");
+      const { data, error, count } = await withTimeout(query, "Loading campaign recipients") as { data: any[] | null; error: { message: string } | null; count: number | null };
       if (requestId !== campaignRecipientsRequestId.current) return;
       if (error) { setNotice("Could not load campaign recipients: " + error.message); return; }
       setCampaignRecipients((data ?? []) as Contact[]);
