@@ -2154,7 +2154,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
       ].filter(Boolean).join(" ")}
     >
       <div className="sidebar-brand-row flex items-center justify-between gap-2 px-5 pb-3 pt-5">
-        <span className="sidebar-compact-mark" aria-hidden="true">MW</span>
+        <img src="/branding/mobiwave-wa-symbol.svg" alt="MobiWave WA" className="sidebar-compact-mark" />
         <div className="sidebar-full-brand"><Brand /></div>
         <button type="button" className="icon-btn sidebar-collapse-toggle hidden lg:inline-flex" aria-label={desktopNavCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-pressed={desktopNavCollapsed} title={desktopNavCollapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setDesktopNavCollapsed((collapsed) => !collapsed)}>
           {desktopNavCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
