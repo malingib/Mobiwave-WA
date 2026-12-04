@@ -1564,6 +1564,17 @@
   .contact-group-manage-row > div { display: flex; gap: 0.65rem; }
   .contact-group-manage-row form { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; width: 100%; }
   .contact-group-manage-row form input { flex: 1; }
+  .contact-create-groups {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.9rem;
+    padding: 0.65rem 0.75rem; border: 1px solid var(--color-hairline);
+    border-radius: 0.5rem; background: var(--color-raised);
+  }
+  .contact-create-groups label {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    color: var(--color-text); font-size: 12px;
+  }
+  .contact-create-groups input { accent-color: var(--color-brand-600); }
+  .contact-create-groups small { color: var(--color-text-faint); font-size: 11px; }
   .contact-row-groups {
     display: flex; flex-direction: column; gap: 0.4rem; width: 100%;
     padding: 0.65rem; border: 1px solid var(--color-hairline);
