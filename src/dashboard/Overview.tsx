@@ -89,7 +89,7 @@ export default function Overview({
   const remainingSteps = setupSteps.filter((step) => !step.done);
   const metricsStatusText = metricsError || (metricsLoading
     ? "Loading workspace metrics…"
-    : "Workspace metrics are unavailable for this plan.");
+    : "Workspace metrics could not be loaded. Refresh the dashboard to try again.");
 
   return (
     <div className="overview-page flex flex-col gap-6">
