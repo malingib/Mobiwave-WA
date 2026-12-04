@@ -369,7 +369,7 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
     const defaultStatus = selectedTier
       ? (tierChanged ? defaultPaidPlanStatus : (customer.subscription_status ?? defaultPaidPlanStatus))
       : customer.tier_id ? "canceled" : "";
-    const status = requestedStatus || (tierChanged ? defaultStatus : "");
+    const status = requestedStatus || (tierChanged ? defaultStatus : (startsOnChanged ? (customer.subscription_status ?? "") : ""));
     
     setBusy(true);
     setError("");
