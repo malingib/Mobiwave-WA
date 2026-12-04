@@ -495,6 +495,7 @@ export default function App() {
   const [contactGroupMembers, setContactGroupMembers] = useState<Record<string, string[]>>({});
   const [contactGroupFilter, setContactGroupFilter] = useState("all");
   const [contactGroupName, setContactGroupName] = useState("");
+  const [newContactGroupIds, setNewContactGroupIds] = useState<string[]>([]);
   const [contactGroupDescription, setContactGroupDescription] = useState("");
   const [contactGroupEditor, setContactGroupEditor] = useState("");
   const [editingContactGroup, setEditingContactGroup] = useState("");
@@ -1662,14 +1663,24 @@ export default function App() {
     event.preventDefault(); if (!supabase) return;
     if (contactOptIn && !contactConsentSource.trim()) { setNotice("Record how and when consent was obtained before marking a contact opted in."); return; }
     setBusy(true);
-    const { error } = await supabase.from("contacts").insert({
+    const { data: insertedContact, error } = await supabase.from("contacts").insert({
       tenant_id: tenantId, phone_e164: contactPhone.trim(), display_name: contactName.trim() || null,
       consent_status: contactOptIn ? "opted_in" : "unknown", consent_source: contactOptIn ? contactConsentSource.trim() : null,
       consent_at: contactOptIn ? new Date().toISOString() : null,
-    });
+    }).select("id").single();
+    if (error) { setBusy(false); setNotice(error.message); return; }
+    let membershipError: { message: string } | null = null;
+    if (newContactGroupIds.length) {
+      const memberships = newContactGroupIds.map((groupId) => ({
+        tenant_id: tenantId, group_id: groupId, contact_id: insertedContact.id, added_by: user?.id,
+      }));
+      const result = await supabase.from("contact_group_members").insert(memberships);
+      membershipError = result.error;
+    }
     setBusy(false);
-    if (error) setNotice(error.message); else { setContactPhone(""); setContactName(""); setContactOptIn(false); setContactConsentSource(""); setNotice("Contact added."); }
-    await loadWorkspace();
+    setContactPhone(""); setContactName(""); setContactOptIn(false); setContactConsentSource(""); setNewContactGroupIds([]);
+    setNotice(membershipError ? "Contact added, but group assignment failed: " + membershipError.message : "Contact added" + (newContactGroupIds.length ? " and assigned to selected group(s)." : "."));
+    await Promise.all([loadWorkspace(), loadContactGroups()]);
   }
   async function optOut(contact: Contact) {
     if (!supabase) return;
@@ -2512,8 +2523,8 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
           ))}
           <span className="consent-summary-note">Only opted-in contacts are eligible for campaign delivery.</span>
         </div>
-        {isAdmin&&<div className="panel-grid-2"><Suspense fallback={<div className="panel" role="status">Loading contact import…</div>}><ContactCsvImport tenantId={tenantId} onImported={() => void loadWorkspace()}/></Suspense>
-        <form className="panel form-panel" onSubmit={addContact}><h2>Add contact</h2><div className="form-grid"><div className="field"><label htmlFor="contact-phone">Phone number (E.164) *</label><input id="contact-phone" value={contactPhone} onChange={(e)=>setContactPhone(e.target.value)} required pattern="\+[1-9][0-9]{7,14}" placeholder="+2547XXXXXXXX"/></div><div className="field"><label htmlFor="contact-name">Display name</label><input id="contact-name" value={contactName} onChange={(e)=>setContactName(e.target.value)} placeholder="Customer name"/></div></div><label className="checkbox-line"><input type="checkbox" checked={contactOptIn} onChange={(e)=>setContactOptIn(e.target.checked)}/> I have verifiable permission to send WhatsApp messages to this contact.</label>{contactOptIn&&<div className="field"><label htmlFor="contact-consent-source">Consent source / record *</label><input id="contact-consent-source" value={contactConsentSource} onChange={(e)=>setContactConsentSource(e.target.value)} required placeholder="e.g. website signup form, 2026-10-16"/></div>}<div className="form-actions"><span className="muted small">Unconfirmed contacts are not eligible for campaigns.</span><button className="primary-button" disabled={busy}><Plus size={15}/> Add contact</button></div></form></div>}
+        {isAdmin&&<div className="panel-grid-2"><Suspense fallback={<div className="panel" role="status">Loading contact import…</div>}><ContactCsvImport tenantId={tenantId} groups={contactGroups} onImported={() => { void loadWorkspace(); void loadContactGroups(); }}/></Suspense>
+        <form className="panel form-panel" onSubmit={addContact}><h2>Add contact</h2><div className="form-grid"><div className="field"><label htmlFor="contact-phone">Phone number (E.164) *</label><input id="contact-phone" value={contactPhone} onChange={(e)=>setContactPhone(e.target.value)} required pattern="\+[1-9][0-9]{7,14}" placeholder="+2547XXXXXXXX"/></div><div className="field"><label htmlFor="contact-name">Display name</label><input id="contact-name" value={contactName} onChange={(e)=>setContactName(e.target.value)} placeholder="Customer name"/></div></div><label className="checkbox-line"><input type="checkbox" checked={contactOptIn} onChange={(e)=>setContactOptIn(e.target.checked)}/> I have verifiable permission to send WhatsApp messages to this contact.</label>{contactOptIn&&<div className="field"><label htmlFor="contact-consent-source">Consent source / record *</label><input id="contact-consent-source" value={contactConsentSource} onChange={(e)=>setContactConsentSource(e.target.value)} required placeholder="e.g. website signup form, 2026-10-16"/></div>}<div className="field"><label>Contact groups</label><div className="contact-create-groups">{contactGroups.length ? contactGroups.map((group) => <label key={group.id}><input type="checkbox" checked={newContactGroupIds.includes(group.id)} onChange={(event) => setNewContactGroupIds((current) => event.target.checked ? [...current, group.id] : current.filter((id) => id !== group.id))}/>{group.name}</label>) : <small className="muted">Create a group above to organise this contact.</small>}</div></div><div className="form-actions"><span className="muted small">Unconfirmed contacts are not eligible for campaigns.</span><button className="primary-button" disabled={busy}><Plus size={15}/> Add contact</button></div></form></div>}
         <div className="section-header">
           <div><h2>Contact list</h2><p>{contacts.length ? `Showing ${contactPage * 100 + 1}–${contactPage * 100 + contacts.length} of ${totalContacts} contact(s)` : `${totalContacts} contact(s)`}</p></div>
           <div className="search-field"><Search size={16}/><input aria-label="Search contacts" value={contactSearch} onChange={(e)=>{setContactSearch(e.target.value);setContactPage(0);}} placeholder="Search all contacts…"/></div>
