@@ -534,6 +534,7 @@ export default function App() {
   const scrollToLatestMessage = useRef(false);
   const tenantRequestId = useRef(0);
   const contactsRequestId = useRef(0);
+  const contactGroupsRequestId = useRef(0);
   const workspaceRequestId = useRef(0);
   const inboxRequestId = useRef(0);
   const notificationRequestId = useRef(0);
@@ -833,6 +834,7 @@ export default function App() {
     // Invalidate outstanding reads before clearing tenant-scoped state. This
     // prevents a slow response from the previous workspace repopulating the UI.
     contactsRequestId.current++;
+    contactGroupsRequestId.current++;
     workspaceRequestId.current++;
     inboxRequestId.current++;
     notificationRequestId.current++;
@@ -850,7 +852,7 @@ export default function App() {
     setTenantPlanLoading(true);
     setMetaAllowance(null);
     setContacts([]); setContactsLoading(false); setTotalContacts(0); setContactPage(0); setContactHasMore(false);
-    setContactGroups([]); setContactGroupMembers({}); setContactGroupFilter("all"); setContactGroupEditor(""); setEditingContactGroup(""); setEditingContactGroupName("");
+    setContactGroups([]); setContactGroupMembers({}); setContactGroupFilter("all"); setContactGroupName(""); setContactGroupDescription(""); setContactGroupEditor(""); setEditingContactGroup(""); setEditingContactGroupName(""); setCampaignRecipientGroupFilter("all");
     setTemplates([]); setCampaigns([]); setConversations([]); setTeamMembers([]); setMessages([]);
     setDailyMessages([]); setOverviewMetrics(null); setOverviewMetricsError("");
     setSelectedCampaign(null); setCampaignCounts(null); setCampaignCountsLoading(false); setCampaignCountsError(""); setCampaignFailures([]);
@@ -923,16 +925,23 @@ export default function App() {
     }
   }, [view, tenantLoading, tenantPlanLoading, tenantPlanError, tierFeatureAvailable, navigate]);
   const loadContactGroups = useCallback(async () => {
+    const requestId = ++contactGroupsRequestId.current;
     if (!supabase || !tenantId) { setContactGroups([]); return; }
-    const { data, error } = await withTimeout(
-      supabase.from("contact_groups").select("id,name,description,contact_group_members(count)").eq("tenant_id", tenantId).order("name", { ascending: true }),
-      "Loading contact groups"
-    );
-    if (error) { setNotice("Could not load contact groups: " + error.message); return; }
-    setContactGroups((data ?? []).map((group: any) => ({
-      id: group.id, name: group.name, description: group.description,
-      contact_count: Number(group.contact_group_members?.[0]?.count ?? 0),
-    })));
+    try {
+      const { data, error } = await withTimeout(
+        supabase.from("contact_groups").select("id,name,description,contact_group_members(count)").eq("tenant_id", tenantId).order("name", { ascending: true }),
+        "Loading contact groups"
+      );
+      if (requestId !== contactGroupsRequestId.current) return;
+      if (error) { setNotice("Could not load contact groups: " + error.message); return; }
+      setContactGroups((data ?? []).map((group: any) => ({
+        id: group.id, name: group.name, description: group.description,
+        contact_count: Number(group.contact_group_members?.[0]?.count ?? 0),
+      })));
+    } catch (cause) {
+      if (requestId !== contactGroupsRequestId.current) return;
+      setNotice(cause instanceof Error ? cause.message : "Contact groups could not be loaded. Refresh and try again.");
+    }
   }, [tenantId]);
   useEffect(() => { void loadContactGroups(); }, [loadContactGroups]);
 
