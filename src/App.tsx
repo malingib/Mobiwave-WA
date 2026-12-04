@@ -1218,7 +1218,7 @@ export default function App() {
       if (requestId === notificationRequestId.current) setNotificationLoading(false);
     }
   }, [tenantId]);
-  useEffect(() => { void loadNotifications(); }, [loadNotifications]);
+  useEffect(() => { setNotifications([]); setNotificationUnread(0); setNotificationError(""); void loadNotifications(); }, [loadNotifications]);
   useEffect(() => {
     if (!supabase || !tenantId) return;
     const client = supabase;
@@ -2410,8 +2410,8 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
             >
               <Bell size={17} />
               {notificationUnread > 0 && (
-                <span className="absolute right-1 top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-danger px-1 text-[8.5px] font-bold text-white">
-                  {notificationUnread}
+                <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-bold text-white" aria-hidden="true">
+                  {notificationUnread > 99 ? "99+" : notificationUnread}
                 </span>
               )}
             </button>
@@ -2581,7 +2581,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
         <div className="inbox-page-header"><div><h1>Inbox</h1><p>{metaStatus?.display_phone_number ? `WhatsApp conversations for ${metaStatus.display_phone_number}` : "Conversations with your WhatsApp contacts"}</p></div></div>
         <div className={selectedConversation ? "inbox-layout has-selection" : "inbox-layout"}>
           <div className="conversation-list">
-            <div className="inbox-list-title"><strong>Conversations</strong><span>{filteredConversations.length} loaded · {unreadCount} unread loaded</span></div>
+            <div className="inbox-list-title"><strong>Conversations</strong><span>{filteredConversations.length} loaded · {unreadCount} unread in workspace</span></div>
             <div className="inbox-filters">
               <div className="search-field"><Search size={14}/><input aria-label="Search conversations" value={conversationSearch} onChange={e=>setConversationSearch(e.target.value)} placeholder="Search name or phone"/></div>
               <div className="inbox-filter-row">
