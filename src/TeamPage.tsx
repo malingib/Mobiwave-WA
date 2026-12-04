@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Mail, ShieldCheck, UserPlus, Users } from 'lucide-react';
+import { Mail, UserPlus, Users } from 'lucide-react';
 import { supabase as supabaseClient } from './lib/supabase';
 import { MarketingChrome } from './components/MarketingChrome';
 import { Empty } from './components/ui';
