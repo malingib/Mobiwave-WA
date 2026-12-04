@@ -28,3 +28,13 @@
 .template-status.warning{background:#fefaf0;color:#b77900}
 .template-status.danger{background:#fff3f3;color:#f83636}
 .template-status.neutral{background:#f2f2f6;color:#475467}
+
+
+/* Compact template review filters: counts support scanning without competing KPI tiles. */
+.template-status-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:1rem 0 1.25rem;padding-bottom:.85rem;border-bottom:1px solid #eaecf0}
+.template-status-filters button{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:6px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:#475467;font-size:12px;font-weight:500;transition:background-color .15s,border-color .15s,color .15s}
+.template-status-filters button:hover{background:#f8f9fc;color:#101828}
+.template-status-filters button.active{border-color:#d0d5dd;background:#fff;color:#101828;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.template-status-filters strong{font-variant-numeric:tabular-nums;color:#667085;font-size:11px}
+.template-status-filters button.active strong{color:#344054}
+@media(max-width:480px){.template-status-filters{gap:4px}.template-status-filters button{padding-inline:8px}}
