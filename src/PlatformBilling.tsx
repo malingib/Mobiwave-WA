@@ -15,7 +15,7 @@ type Customer = {
   tenant_id: string; name: string; slug: string; billing_name: string; billing_email: string; registration_email?: string | null;
   billing_reference: string; billing_address: string; notes: string; tier_id: string | null;
   tier_name: string | null; subscription_status: string | null; currency: string | null;
-  monthly_price_minor: number | null; invoice_count: number; outstanding_minor: number; paid_minor: number;
+  monthly_price_minor: number | null; starts_on: string | null; invoice_count: number; outstanding_minor: number; paid_minor: number;
 };
 type InvoiceItem = { id: string; description: string; quantity: number; unit_amount_minor: number; line_total_minor: number };
 type Payment = { id: string; amount_minor: number; method: string; reference: string; paid_at: string; reversed_at: string | null; reversal_reason: string };
@@ -108,7 +108,7 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
     setLoading(true);
     setError("");
     try {
-      const { data: response, error: rpcError } = await supabase.rpc("platform_billing_data");
+      const { data: response, error: rpcError } = await supabase.rpc("platform_billing_data_with_agreement_dates");
       if (requestId !== loadRequestRef.current) return;
       if (rpcError) {
         setError(rpcError.message);
@@ -272,7 +272,7 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
     billingReference: item.billing_reference || "",
     billingAddress: item.billing_address || "",
     notes: item.notes || "",
-    startsOn: today(),
+    startsOn: item.starts_on || today(),
   });
 
   const openCustomer = (item: Customer) => {
