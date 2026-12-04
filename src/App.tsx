@@ -2598,8 +2598,8 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
                 <button className={selectedConversation===c.id?"conversation-item selected":"conversation-item"} onClick={()=>setSelectedConversation(c.id)}>
                   <div className="conversation-avatar">{(c.contacts?.display_name||c.contacts?.phone_e164||"?").slice(0,1).toUpperCase()}</div>
                   <div className="conversation-summary">
-                    <div className="conversation-summary-top"><strong>{c.contacts?.display_name||c.contacts?.phone_e164||"Unknown contact"}</strong><span className="conversation-aside">{c.unread&&<i className="unread-indicator" aria-label="Unread"/>}<small className="conversation-time">{relativeTime(c.last_message_at)}</small></span></div>
-                    <div className="conversation-meta"><span className={"conversation-status is-"+c.status}>{c.status}{c.unread?" · unread":""}</span><small>{assignee?"With "+assignee.name:"Unassigned"}</small></div>
+                    <div className="conversation-summary-top"><strong>{c.contacts?.display_name||c.contacts?.phone_e164||"Unknown contact"}</strong><span className="conversation-aside">{c.unread&&<span className="unread-indicator" role="img" aria-label="Unread conversation" title="Unread conversation"/>}<small className="conversation-time">{relativeTime(c.last_message_at)}</small></span></div>
+                    <div className="conversation-meta"><span className={"conversation-status is-"+c.status}>{c.status}</span><small>{assignee?"With "+assignee.name:"Unassigned"}</small></div>
                   </div>
                 </button>
               </div>;
