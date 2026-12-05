@@ -931,7 +931,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                 <p>{selected.slug} · Created {formatDate(selected.created_at)}</p>
               </div>
               <div className="modal-head-actions">
-                <button type="button" className="icon-btn" aria-label="Close workspace details" disabled={profileSaving || !profileHasUnsavedChanges} onClick={() => void closeTenantDetails()}>
+                <button type="button" className="icon-btn" aria-label="Close workspace details" disabled={profileSaving} onClick={() => void closeTenantDetails()}>
                   <X size={17} />
                 </button>
               </div>
@@ -1043,7 +1043,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                     {profileError && <div className="inline-notice" role="alert">{profileError}</div>}
                     {profileSuccess && <div className="notice success" role="status">{profileSuccess}</div>}
                     <div className="platform-profile-actions">
-                      <button type="submit" className="btn btn-primary" disabled={profileSaving}>
+                      <button type="submit" className="btn btn-primary" disabled={profileSaving || !profileHasUnsavedChanges}>
                         {profileSaving ? "Saving…" : "Save company profile"}
                       </button>
                     </div>
