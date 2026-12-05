@@ -288,7 +288,11 @@ test("tenant details confirm before discarding unsaved company profile edits", a
   await opener.click();
   await page.getByRole("tab", { name: "Company profile" }).click();
   const companyName = page.getByLabel("Legal / company name");
+  await expect(page.getByRole("button", { name: "Save company profile" })).toBeDisabled();
+  await expect(page.getByRole("status").getByText("No unsaved changes.")).toBeVisible();
   await companyName.fill("Acme Changes Not Saved");
+  await expect(page.getByRole("status").getByText("Unsaved changes: Company name")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save company profile" })).toBeEnabled();
 
   await page.getByRole("button", { name: "Close workspace details" }).click();
   await expect(page.getByRole("heading", { name: "Discard company profile changes?" })).toBeVisible();
