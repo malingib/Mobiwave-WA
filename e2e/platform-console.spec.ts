@@ -388,7 +388,11 @@ test("payment entry protects changed details until explicitly discarded", async 
 
 test("opening a client workspace preserves unsaved tenant profile edits until confirmed", async ({ page }) => {
   await mockPlatformBackend(page, { memberships: clientMembership });
-  await signIn(page);
+  await signInToClientWorkspace(page);
+  const menu = page.getByRole("button", { name: "Open navigation" });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole("link", { name: /Platform console/ }).click();
+  await expect(page.getByRole("heading", { name: "Client workspaces", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Open workspace Bluewave Logistics" }).click();
   await page.getByRole("tab", { name: "Company profile" }).click();
   await page.getByLabel("Legal / company name").fill("Unsaved Bluewave Name");
