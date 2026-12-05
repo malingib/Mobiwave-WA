@@ -464,6 +464,48 @@ test("client dashboard locks tier-restricted navigation when plan lookup fails",
   await expect(campaigns).toHaveAttribute("title", /plan access could not be verified/i);
 });
 
+test("platform owner can reset member passwords and remove only workspace access", async ({ page }) => {
+  await mockPlatformBackend(page);
+  const actions: Array<{ action: string; tenant_id: string; user_id?: string }> = [];
+  let members = [
+    { user_id: "22222222-2222-4222-8222-222222222222", role: "admin", name: "Sarah Wanjiku", email: "sarah@acme.test", created_at: "2026-10-01T10:00:00.000Z", last_sign_in_at: "2026-12-04T10:00:00.000Z", pending: false },
+    { user_id: "11111111-1111-4111-8111-111111111111", role: "owner", name: "Acme Owner", email: "owner@acme.test", created_at: "2026-09-12T09:00:00.000Z", last_sign_in_at: null, pending: false },
+  ];
+  await page.route("**/functions/v1/platform-client-management", async (route) => {
+    const payload = route.request().postDataJSON() as { action: string; tenant_id: string; user_id?: string };
+    actions.push(payload);
+    if (payload.action === "list_members") return json(route, { ok: true, members, total: members.length });
+    if (payload.action === "remove_member") {
+      members = members.filter((member) => member.user_id !== payload.user_id);
+      return json(route, { ok: true, user_id: payload.user_id, message: "Workspace access removed." });
+    }
+    if (payload.action === "request_password_reset") return json(route, { ok: true, message: "Password-reset email requested." });
+    return json(route, { error: "Unsupported action." }, 400);
+  });
+
+  await signIn(page);
+  await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
+  await page.getByRole("tab", { name: "Members" }).click();
+  const sarah = page.locator(".platform-member-row").filter({ hasText: "Sarah Wanjiku" });
+  await expect(sarah).toBeVisible();
+  const owner = page.locator(".platform-member-row").filter({ hasText: "Acme Owner" });
+  await expect(owner.getByRole("button", { name: "Remove" })).toBeDisabled();
+  await expect(owner.getByRole("combobox")).toBeDisabled();
+
+  await sarah.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByRole("heading", { name: "Send password-reset email?" })).toBeVisible();
+  await page.getByRole("button", { name: "Send reset email" }).click();
+  await expect(page.getByRole("status").getByText("Password-reset email requested.")).toBeVisible();
+
+  await sarah.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("heading", { name: "Remove workspace access?" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove access" }).click();
+  await expect(page.locator(".platform-member-row").filter({ hasText: "Sarah Wanjiku" })).toHaveCount(0);
+  expect(actions.map((item) => item.action)).toContain("request_password_reset");
+  expect(actions.map((item) => item.action)).toContain("remove_member");
+  expect(actions.every((item) => item.tenant_id === "client-1")).toBe(true);
+});
+
 test("late tenant profile refresh cannot replace the newly selected workspace", async ({ page }) => {
   await mockPlatformBackend(page);
   let releaseProfileSave!: () => void;
