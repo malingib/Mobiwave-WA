@@ -1,5 +1,8 @@
 project_id = "jyjgvsljcmvbhovzevaz"
 
+[functions.platform-client-management]
+verify_jwt = true
+
 [functions.meta-webhook]
 verify_jwt = false
 
