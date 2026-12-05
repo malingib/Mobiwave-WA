@@ -75,7 +75,7 @@ Deno.serve(async (request) => {
       const membersWithIdentity = rows.map((member) => {
         const user = users.get(member.user_id);
         const email = user?.email ?? "";
-        const name = String(user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? email || "Workspace member");
+        const name = String((user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? email) || "Workspace member");
         return {
           user_id: member.user_id,
           role: member.role,
