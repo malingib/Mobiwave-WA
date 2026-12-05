@@ -534,6 +534,10 @@ test("agent role can work in the inbox but cannot access administrative contact,
   await expect(page.getByText("WhatsApp Business Platform", { exact: true })).toBeVisible();
   await expect(page.locator('input[placeholder="Numeric ID from Meta"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Generate verification token/ })).toHaveCount(0);
+
+  await navigateTo(page, "Developers");
+  await expect(page.getByRole("heading", { name: "Developers", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create API key" })).toHaveCount(0);
 });
 
 test("workspace alerts show provider failure details and support acknowledgement", async ({ page }) => {
