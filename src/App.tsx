@@ -2770,8 +2770,8 @@ Content-Type: application/json
 {"to":"+2547XXXXXXXX","type":"template","template":{"name":"approved_template","language":"en","parameters":[]}}`}</pre><small className="muted small">Use the MobiWave endpoint above. Direct Supabase function URLs are not a supported integration surface.</small></div>
         </div>}
         </div> : <div role="tabpanel" id="developers-docs-panel" aria-labelledby="developers-docs-tab" className="developer-docs-panel">
-          <div className="developer-docs-toolbar"><div><strong>MobiWave API v1 reference</strong><p>Authentication, endpoints, request examples and delivery behaviour.</p></div><a className="secondary-button compact" href="/api-docs/" target="_blank" rel="noreferrer">Open separately <ArrowUpRight size={13}/></a></div>
-          <iframe className="developer-docs-frame" src="/api-docs/" title="MobiWave Developer API documentation" loading="lazy" referrerPolicy="strict-origin-when-cross-origin"/>
+          <div className="developer-docs-toolbar"><div><strong>MobiWave API v1 reference</strong><p>Authentication, endpoints, request examples and delivery behaviour.</p></div><a className="secondary-button compact" href="/api-docs/index.html" target="_blank" rel="noreferrer">Open separately <ArrowUpRight size={13}/></a></div>
+          <iframe className="developer-docs-frame" src="/api-docs/index.html" title="MobiWave Developer API documentation" loading="lazy" referrerPolicy="strict-origin-when-cross-origin"/>
         </div>}
       </section>}
       {view === "Profile" && <section className="content"><PageHeading eyebrow="ACCOUNT" title="Your profile" description="Manage your profile name and update your sign-in password."/>
