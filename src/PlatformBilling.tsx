@@ -87,6 +87,7 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
   const [customerStatus, setCustomerStatus] = useState("");
   const [customerDraft, setCustomerDraft] = useState<CustomerDraft | null>(null);
   const [tierForm, setTierForm] = useState<TierForm | null>(null);
+  const tierFormInitialRef = useRef("");
   const [invoiceCustomer, setInvoiceCustomer] = useState("");
   const [dueOn, setDueOn] = useState("");
   const [invoiceNotes, setInvoiceNotes] = useState("");
@@ -248,6 +249,60 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
     }
   };
 
+  const openTierForm = (draft: TierForm) => {
+    tierFormInitialRef.current = JSON.stringify(draft);
+    setTierForm(draft);
+  };
+
+  const closeTierForm = async () => {
+    if (busy) return;
+    const hasChanges = Boolean(tierForm && JSON.stringify(tierForm) !== tierFormInitialRef.current);
+    if (hasChanges) {
+      const confirmed = await confirm({
+        title: "Discard tier changes?",
+        description: "This plan has unsaved pricing, limits or feature changes. Discarding will leave the published tier unchanged.",
+        confirmLabel: "Discard changes",
+        cancelLabel: "Continue editing",
+        destructive: true,
+      });
+      if (!confirmed) return;
+    }
+    setTierForm(null);
+    tierFormInitialRef.current = "";
+  };
+
+  const openPaymentModal = (invoice: Invoice) => {
+    const balance = Number(invoice.subtotal_minor) - Number(invoice.paid_minor);
+    setPayInvoice(invoice);
+    setPaymentAmount((balance / 100).toFixed(2));
+    setPaymentMethod("mpesa");
+    setPaymentReference("");
+  };
+
+  const closePaymentModal = async () => {
+    if (busy) return;
+    const initialAmount = payInvoice
+      ? ((Number(payInvoice.subtotal_minor) - Number(payInvoice.paid_minor)) / 100).toFixed(2)
+      : "";
+    const hasChanges = Boolean(payInvoice && (
+      paymentAmount !== initialAmount || paymentMethod !== "mpesa" || paymentReference.trim() !== ""
+    ));
+    if (hasChanges) {
+      const confirmed = await confirm({
+        title: "Discard payment entry?",
+        description: "The payment details have not been recorded. Discard this entry and leave the invoice unchanged?",
+        confirmLabel: "Discard entry",
+        cancelLabel: "Continue editing",
+        destructive: true,
+      });
+      if (!confirmed) return;
+    }
+    setPayInvoice(null);
+    setPaymentAmount("");
+    setPaymentMethod("mpesa");
+    setPaymentReference("");
+  };
+
   const saveTier = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!tierForm) return;
@@ -263,7 +318,7 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
       p_max_team_members: Number(tierForm.maxTeamMembers),
       p_monthly_message_limit: Number(tierForm.monthlyMessageLimit), p_monthly_ai_request_limit: Number(tierForm.monthlyAiRequestLimit),
     }, "Tier saved.");
-    if (ok) setTierForm(null);
+    if (ok) { setTierForm(null); tierFormInitialRef.current = ""; }
   };
 
   const customerDefaults = (item: Customer): CustomerDraft => ({
@@ -413,7 +468,7 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
       p_invoice_id: payInvoice.id, p_amount_minor: minor(paymentAmount), p_method: paymentMethod,
       p_reference: paymentReference.trim(), p_paid_at: new Date().toISOString(),
     }, "Payment recorded.");
-    if (ok) { setPayInvoice(null); setPaymentAmount(""); setPaymentReference(""); }
+    if (ok) { setPayInvoice(null); setPaymentAmount(""); setPaymentMethod("mpesa"); setPaymentReference(""); }
   };
 
   const voidInvoice = async (invoice: Invoice) => {
@@ -547,10 +602,10 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
           </section>}
 
           {view === "tiers" && <section className="billing-section">
-            <div className="platform-toolbar"><div><h2>Plans &amp; tiers</h2><p>Published plan details also power the public pricing page and workspace plan view.</p></div><button type="button" className="btn btn-primary" onClick={() => setTierForm({ name: "", slug: "", description: "", currency: "KES", monthly: "", setup: "0", optionalSetup: "0", active: true, isPublic: false, displayOrder: "100", featured: false, highlights: "", featureFlags: { ...defaultTierFeatures }, maxTeamMembers: "0", monthlyMessageLimit: "0", monthlyAiRequestLimit: "0" })}><Plus size={15} /> New tier</button></div>
+            <div className="platform-toolbar"><div><h2>Plans &amp; tiers</h2><p>Published plan details also power the public pricing page and workspace plan view.</p></div><button type="button" className="btn btn-primary" onClick={() => openTierForm({ name: "", slug: "", description: "", currency: "KES", monthly: "", setup: "0", optionalSetup: "0", active: true, isPublic: false, displayOrder: "100", featured: false, highlights: "", featureFlags: { ...defaultTierFeatures }, maxTeamMembers: "0", monthlyMessageLimit: "0", monthlyAiRequestLimit: "0" })}><Plus size={15} /> New tier</button></div>
             {data.tiers.length === 0 ? <div className="panel"><Empty icon={<CreditCard size={22} />} title="No tiers configured" text="Create a tier after confirming its name, currency, price and terms." /></div> : <div className="billing-tier-grid">
               {data.tiers.map((tier) => <article className="panel billing-tier-card" key={tier.id}>
-                <div className="billing-tier-top"><span className={tier.active ? "billing-status is-active" : "billing-status"}>{tier.active ? "Active" : "Archived"}</span><button type="button" className="icon-btn" aria-label={`Edit ${tier.name}`} onClick={() => setTierForm({ id: tier.id, name: tier.name, slug: tier.slug, description: tier.description, currency: tier.currency, monthly: (tier.monthly_price_minor / 100).toFixed(2), setup: (tier.setup_fee_minor / 100).toFixed(2), optionalSetup: (tier.optional_setup_fee_minor / 100).toFixed(2), active: tier.active, isPublic: tier.is_public, displayOrder: String(tier.display_order), featured: tier.featured, highlights: (tier.feature_highlights ?? []).join("\n"), featureFlags: { ...defaultTierFeatures, ...tier.feature_flags }, maxTeamMembers: String(tier.max_team_members), monthlyMessageLimit: String(tier.monthly_message_limit), monthlyAiRequestLimit: String(tier.monthly_ai_request_limit) })}><Pencil size={15} /></button></div>
+                <div className="billing-tier-top"><span className={tier.active ? "billing-status is-active" : "billing-status"}>{tier.active ? "Active" : "Archived"}</span><button type="button" className="icon-btn" aria-label={`Edit ${tier.name}`} onClick={() => openTierForm({ id: tier.id, name: tier.name, slug: tier.slug, description: tier.description, currency: tier.currency, monthly: (tier.monthly_price_minor / 100).toFixed(2), setup: (tier.setup_fee_minor / 100).toFixed(2), optionalSetup: (tier.optional_setup_fee_minor / 100).toFixed(2), active: tier.active, isPublic: tier.is_public, displayOrder: String(tier.display_order), featured: tier.featured, highlights: (tier.feature_highlights ?? []).join("\n"), featureFlags: { ...defaultTierFeatures, ...tier.feature_flags }, maxTeamMembers: String(tier.max_team_members), monthlyMessageLimit: String(tier.monthly_message_limit), monthlyAiRequestLimit: String(tier.monthly_ai_request_limit) })}><Pencil size={15} /></button></div>
                 <h3>{tier.name}</h3><p>{tier.description || "No description"}</p><strong className="billing-tier-price">{money(tier.monthly_price_minor, tier.currency)} <small>/ month</small></strong><div className="billing-tier-setup">{tier.setup_fee_minor > 0 ? `Required setup: ${money(tier.setup_fee_minor, tier.currency)}` : "No required setup"}{tier.optional_setup_fee_minor > 0 ? ` · Optional assisted setup: ${money(tier.optional_setup_fee_minor, tier.currency)}` : ""}</div>
                 <div className="billing-tier-setup">{tier.is_public && tier.active ? "Published on pricing page" : "Hidden from pricing page"} · {tier.max_team_members > 0 ? `${tier.max_team_members} team members` : "No team cap"} · {tier.monthly_message_limit > 0 ? `${new Intl.NumberFormat("en-KE").format(tier.monthly_message_limit)} messages / month` : "No message cap"}</div>
                 <ul className="billing-tier-highlights billing-tier-capabilities">{tierFeatures.map(({ key, label }) => <li className={tier.feature_flags?.[key] ? "" : "is-unavailable"} key={key}>{label}</li>)}</ul>
@@ -568,7 +623,7 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
                 const settled = invoice.status === "void" || balance <= 0;
                 const overdue = !settled && invoice.due_on < today();
                 const status = invoice.status === "void" ? "Voided" : balance <= 0 ? "Paid" : overdue ? "Overdue" : Number(invoice.paid_minor) > 0 ? "Part paid" : "Due";
-                return <tr key={invoice.id}><td><strong>{invoice.invoice_number}</strong><small>{invoice.items.length} line item(s)</small></td><td><strong>{invoice.customer_name || invoice.tenant_name_snapshot}</strong><small>{invoice.billing_email_snapshot || "No billing email on file"}</small></td><td>{localDate(invoice.issued_at.slice(0, 10))}<small>Due {localDate(invoice.due_on)}</small></td><td>{money(invoice.subtotal_minor, invoice.currency)}</td><td>{money(invoice.paid_minor, invoice.currency)}</td><td><span className={`billing-status ${status === "Paid" ? "is-active" : status === "Overdue" ? "is-overdue" : status === "Voided" ? "is-void" : ""}`}>{status}</span></td><td><div className="billing-row-actions"><button type="button" className="btn btn-secondary billing-small-btn" onClick={() => setPreviewInvoice(invoice)}>View</button>{!settled && balance > 0 && <button type="button" className="btn btn-secondary billing-small-btn" onClick={() => { setPayInvoice(invoice); setPaymentAmount((balance / 100).toFixed(2)); }}>Record payment</button>}{invoice.status !== "void" && Number(invoice.paid_minor) === 0 && <button type="button" className="billing-text-button" onClick={() => voidInvoice(invoice)}>Void</button>}</div></td></tr>;
+                return <tr key={invoice.id}><td><strong>{invoice.invoice_number}</strong><small>{invoice.items.length} line item(s)</small></td><td><strong>{invoice.customer_name || invoice.tenant_name_snapshot}</strong><small>{invoice.billing_email_snapshot || "No billing email on file"}</small></td><td>{localDate(invoice.issued_at.slice(0, 10))}<small>Due {localDate(invoice.due_on)}</small></td><td>{money(invoice.subtotal_minor, invoice.currency)}</td><td>{money(invoice.paid_minor, invoice.currency)}</td><td><span className={`billing-status ${status === "Paid" ? "is-active" : status === "Overdue" ? "is-overdue" : status === "Voided" ? "is-void" : ""}`}>{status}</span></td><td><div className="billing-row-actions"><button type="button" className="btn btn-secondary billing-small-btn" onClick={() => setPreviewInvoice(invoice)}>View</button>{!settled && balance > 0 && <button type="button" className="btn btn-secondary billing-small-btn" onClick={() => openPaymentModal(invoice)}>Record payment</button>}{invoice.status !== "void" && Number(invoice.paid_minor) === 0 && <button type="button" className="billing-text-button" onClick={() => voidInvoice(invoice)}>Void</button>}</div></td></tr>;
               })}
               {data.invoices.length === 0 && <tr><td colSpan={7}><Empty icon={<FileText size={22} />} title="No invoices yet" text="Create an invoice from the client’s agreed tier or another approved charge." /></td></tr>}
             </tbody></table></div>
@@ -743,9 +798,9 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
         </>}
       </Modal>
 
-      <Modal open={Boolean(tierForm)} onClose={() => setTierForm(null)} labelledBy="billing-tier-title" className="billing-modal">
+      <Modal open={Boolean(tierForm)} onClose={closeTierForm} labelledBy="billing-tier-title" className="billing-modal">
         {tierForm && <>
-        <div className="modal-head"><div className="modal-head-copy"><div className="eyebrow"><CreditCard size={12} /> BILLING CATALOG</div><h2 id="billing-tier-title">{tierForm.id ? "Edit tier" : "Create tier"}</h2><p>Define plan pricing and any optional assisted-onboarding quote. The quote is never added to a subscription invoice automatically.</p></div><button type="button" className="icon-btn" aria-label="Close" onClick={() => setTierForm(null)}><X size={17} /></button></div>
+        <div className="modal-head"><div className="modal-head-copy"><div className="eyebrow"><CreditCard size={12} /> BILLING CATALOG</div><h2 id="billing-tier-title">{tierForm.id ? "Edit tier" : "Create tier"}</h2><p>Define plan pricing and any optional assisted-onboarding quote. The quote is never added to a subscription invoice automatically.</p></div><button type="button" className="icon-btn" aria-label="Close tier editor" onClick={closeTierForm}><X size={17} /></button></div>
         <form className="billing-form" onSubmit={saveTier}>
           <div className="form-grid"><div className="field"><label htmlFor="tier-name">Plan name *</label><input id="tier-name" value={tierForm.name} onChange={(event) => setTierForm({ ...tierForm, name: event.target.value, slug: tierForm.id ? tierForm.slug : event.target.value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") })} required maxLength={80} /></div><div className="field"><label htmlFor="tier-slug">Plan URL key *</label><input id="tier-slug" value={tierForm.slug} onChange={(event) => setTierForm({ ...tierForm, slug: event.target.value })} required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={100} /></div></div>
           <div className="field"><label htmlFor="tier-description">Description</label><textarea id="tier-description" value={tierForm.description} onChange={(event) => setTierForm({ ...tierForm, description: event.target.value })} rows={3} maxLength={1000} /></div>
@@ -760,9 +815,9 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
         </>}
       </Modal>
 
-      <Modal open={Boolean(payInvoice)} onClose={() => setPayInvoice(null)} labelledBy="billing-payment-title" className="billing-modal">
+      <Modal open={Boolean(payInvoice)} onClose={closePaymentModal} labelledBy="billing-payment-title" className="billing-modal">
         {payInvoice && <>
-        <div className="modal-head"><div className="modal-head-copy"><div className="eyebrow"><Banknote size={12} /> PAYMENT ENTRY</div><h2 id="billing-payment-title">Record payment</h2><p>{payInvoice.invoice_number} · balance {money(Number(payInvoice.subtotal_minor) - Number(payInvoice.paid_minor), payInvoice.currency)}</p></div><button type="button" className="icon-btn" aria-label="Close" onClick={() => setPayInvoice(null)}><X size={17} /></button></div>
+        <div className="modal-head"><div className="modal-head-copy"><div className="eyebrow"><Banknote size={12} /> PAYMENT ENTRY</div><h2 id="billing-payment-title">Record payment</h2><p>{payInvoice.invoice_number} · balance {money(Number(payInvoice.subtotal_minor) - Number(payInvoice.paid_minor), payInvoice.currency)}</p></div><button type="button" className="icon-btn" aria-label="Close payment entry" onClick={closePaymentModal}><X size={17} /></button></div>
         <form className="billing-form" onSubmit={recordPayment}><div className="field"><label htmlFor="payment-amount">Amount received *</label><input id="payment-amount" type="number" min="0.01" max={((Number(payInvoice.subtotal_minor) - Number(payInvoice.paid_minor)) / 100).toFixed(2)} step="0.01" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} required /></div><div className="field"><label htmlFor="payment-method">Payment method *</label><select id="payment-method" value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}><option value="mpesa">M-Pesa — recorded externally</option><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="card">Card — recorded externally</option><option value="other">Other</option></select></div><div className="field"><label htmlFor="payment-reference">Receipt / transaction reference</label><input id="payment-reference" value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} maxLength={160} /></div><p className="billing-form-help">This records a payment already received. It does not contact a bank, M-Pesa or card processor.</p><div className="modal-actions"><span className="modal-action-hint">Payment entries cannot be edited or deleted.</span><button type="submit" className="btn btn-primary" disabled={busy}><Check size={14} /> Record payment</button></div></form>
         </>}
       </Modal>
