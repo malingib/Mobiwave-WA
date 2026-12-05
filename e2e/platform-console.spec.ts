@@ -384,6 +384,25 @@ test("payment entry protects changed details until explicitly discarded", async 
   expect(paymentRequests).toBe(0);
 });
 
+test("opening a client workspace preserves unsaved tenant profile edits until confirmed", async ({ page }) => {
+  await mockPlatformBackend(page, { memberships: clientMembership });
+  await signIn(page);
+  await page.getByRole("button", { name: "Open workspace Bluewave Logistics" }).click();
+  await page.getByRole("tab", { name: "Company profile" }).click();
+  await page.getByLabel("Legal / company name").fill("Unsaved Bluewave Name");
+
+  const openClient = page.getByRole("link", { name: /Open client workspace/ });
+  await openClient.click();
+  await expect(page.getByRole("heading", { name: "Discard company profile changes?" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).not.toHaveURL(/dashboard\?tenant=client-2/);
+  await expect(page.getByLabel("Legal / company name")).toHaveValue("Unsaved Bluewave Name");
+
+  await openClient.click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page).toHaveURL(/\/dashboard\?tenant=client-2/);
+});
+
 test("platform owner with a client membership can switch into that client workspace", async ({ page }) => {
   await mockPlatformBackend(page, { memberships: clientMembership });
   await signInToClientWorkspace(page);
