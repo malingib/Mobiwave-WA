@@ -309,14 +309,15 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
     }
   };
 
-  const profileHasUnsavedChanges = Boolean(detail && profileDraft && (
-    profileDraft.name !== (detail.tenant.name || "") ||
-    profileDraft.companyName !== (detail.tenant.company_name || "") ||
-    profileDraft.businessType !== (detail.tenant.business_type || "") ||
-    profileDraft.countryCode !== (detail.tenant.country_code || "") ||
-    profileDraft.website !== (detail.tenant.website || "") ||
-    profileDraft.contactPhone !== (detail.tenant.contact_phone || "")
-  ));
+  const profileChangedFields = detail && profileDraft ? [
+    profileDraft.name !== (detail.tenant.name || "") ? "Workspace name" : null,
+    profileDraft.companyName !== (detail.tenant.company_name || "") ? "Company name" : null,
+    profileDraft.businessType !== (detail.tenant.business_type || "") ? "Business type" : null,
+    profileDraft.countryCode !== (detail.tenant.country_code || "") ? "Country" : null,
+    profileDraft.website !== (detail.tenant.website || "") ? "Website" : null,
+    profileDraft.contactPhone !== (detail.tenant.contact_phone || "") ? "Contact phone" : null,
+  ].filter((field): field is string => Boolean(field)) : [];
+  const profileHasUnsavedChanges = profileChangedFields.length > 0;
 
   const confirmDiscardProfileChanges = async () => {
     if (profileSaving) {
@@ -930,7 +931,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                 <p>{selected.slug} · Created {formatDate(selected.created_at)}</p>
               </div>
               <div className="modal-head-actions">
-                <button type="button" className="icon-btn" aria-label="Close workspace details" disabled={profileSaving} onClick={() => void closeTenantDetails()}>
+                <button type="button" className="icon-btn" aria-label="Close workspace details" disabled={profileSaving || !profileHasUnsavedChanges} onClick={() => void closeTenantDetails()}>
                   <X size={17} />
                 </button>
               </div>
@@ -994,6 +995,9 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                   <form className="platform-detail-section platform-profile-form" onSubmit={saveTenantProfile}>
                     <h3>Company profile</h3>
                     <p className="platform-detail-help">Update the workspace and company contact details. The workspace URL slug is intentionally immutable to protect existing links.</p>
+                    <p className="platform-profile-change-summary" role="status">
+                      {profileHasUnsavedChanges ? `Unsaved changes: ${profileChangedFields.join(", ")}` : "No unsaved changes."}
+                    </p>
                     <label className="platform-profile-field">Workspace name
                       <input required minLength={1} maxLength={160} value={profileDraft.name} onChange={(event) => setProfileDraft((current) => current ? { ...current, name: event.target.value } : current)} />
                     </label>
