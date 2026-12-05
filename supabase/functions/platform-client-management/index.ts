@@ -139,7 +139,7 @@ Deno.serve(async (request) => {
       if (recentError) throw recentError;
       if (recent?.length) return json({ error: "A password-reset email was already requested for this member in the last 15 minutes." }, 429);
 
-      await writeAudit(auth.admin, auth.userId, "tenant_member_password_reset_requested", tenantId, targetUserId, {
+      await writeAudit(auth.admin, auth.userId, "tenant_member_password_reset_attempted", tenantId, targetUserId, {
         delivery: "supabase_auth_email",
       });
       const { error: resetError } = await auth.db.auth.resetPasswordForEmail(email, {
@@ -151,6 +151,9 @@ Deno.serve(async (request) => {
         });
         throw resetError;
       }
+      await writeAudit(auth.admin, auth.userId, "tenant_member_password_reset_requested", tenantId, targetUserId, {
+        delivery: "supabase_auth_email",
+      });
       return json({ ok: true, message: "Password-reset email requested. The member will receive a secure recovery link at their registered email address." });
     }
 
