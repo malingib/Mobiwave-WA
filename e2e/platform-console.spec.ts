@@ -210,10 +210,18 @@ test("platform owner can navigate tenant details and open the matching billing e
   await signIn(page);
 
   await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
-  await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
+  const overviewTab = page.getByRole("tab", { name: "Overview" });
+  await expect(overviewTab).toBeVisible();
+  await expect(overviewTab).toHaveAttribute("aria-controls", "platform-detail-panel");
+  await expect(page.getByRole("tabpanel")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Workspace overview" })).toBeVisible();
+  await overviewTab.focus();
+  await page.keyboard.press("ArrowRight");
+  const integrationsTab = page.getByRole("tab", { name: "Integrations" });
+  await expect(integrationsTab).toHaveAttribute("aria-selected", "true");
+  await expect(integrationsTab).toBeFocused();
 
-  await page.getByRole("tab", { name: "Integrations" }).click();
+  await integrationsTab.click();
   await expect(page.getByRole("heading", { name: "Integration and delivery" })).toBeVisible();
 
   await page.getByRole("tab", { name: "Billing" }).click();
