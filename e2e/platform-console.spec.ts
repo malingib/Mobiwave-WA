@@ -343,6 +343,20 @@ test("platform owner with a client membership can switch into that client worksp
   await expect(page.locator(".page-crumbs").getByText("Bluewave Logistics")).toBeVisible();
 });
 
+test("support platform staff cannot access owner-only tenant administration or billing controls", async ({ page }) => {
+  await mockPlatformBackend(page, { platformRole: "support" });
+  await signIn(page);
+
+  await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
+  await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Integrations" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Activity" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Company profile" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Billing" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Administration" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Manage billing & plan/ })).toHaveCount(0);
+});
+
 test("client users receive a 403 when they try to open the platform console", async ({ page }) => {
   await mockPlatformBackend(page, { platformRole: null, memberships: clientMembership });
   await signInToClientWorkspace(page);
