@@ -5378,8 +5378,7 @@
       text-overflow: ellipsis;
       font-size: .7rem;
     }
-    .app-shell .page-crumbs > span:first-child,
-    .app-shell .page-crumbs > svg { display: none; }
+    .app-shell .page-crumbs > span:first-child { display: inline; }
     .app-shell .content {
       width: 100%;
       max-width: 100%;
