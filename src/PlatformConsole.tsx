@@ -397,12 +397,12 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
         "Updating workspace member",
       );
       if (invokeError || data?.error || data?.ok !== true) throw new Error(data?.error ?? invokeError?.message ?? "The member action could not be completed.");
+      await loadTenantMembers(tenantId);
       setMembersNotice(action === "remove_member"
         ? "Workspace access removed. The MobiWave login and other workspace memberships were retained."
         : action === "request_password_reset"
           ? "Password-reset email requested. The member will receive a secure recovery link."
           : "Workspace role updated.");
-      await loadTenantMembers(tenantId);
     } catch (cause) {
       if (selectedTenantIdRef.current === tenantId) setMembersError(cause instanceof Error ? cause.message : "The member action could not be completed.");
     } finally {
