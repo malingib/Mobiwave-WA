@@ -963,9 +963,23 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                 <button
                   type="button"
                   key={tab}
+                  id={`platform-detail-tab-${tab}`}
                   role="tab"
                   aria-selected={detailTab === tab}
+                  aria-controls="platform-detail-panel"
+                  tabIndex={detailTab === tab ? 0 : -1}
                   className={detailTab === tab ? "is-active" : ""}
+                  onKeyDown={(event) => {
+                    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                    event.preventDefault();
+                    const tabs = Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []);
+                    const currentIndex = tabs.indexOf(event.currentTarget);
+                    const nextIndex = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (currentIndex + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+                    const nextTab = tabs[nextIndex];
+                    const nextTabId = nextTab?.id.replace("platform-detail-tab-", "") as typeof tab | undefined;
+                    if (nextTabId) setDetailTab(nextTabId);
+                    nextTab?.focus();
+                  }}
                   onClick={() => setDetailTab(tab)}
                 >
                   {label}
@@ -973,6 +987,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
               ))}
             </div>
 
+            <div role="tabpanel" id="platform-detail-panel" aria-labelledby={`platform-detail-tab-${detailTab}`} tabIndex={0}>
             {detailLoading ? (
               <p className="platform-detail-loading"><LoaderCircle size={15} className="spin" /> Loading operational detail…</p>
             ) : detailError ? (
@@ -1184,6 +1199,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                 )}
               </>
             ) : null}
+            </div>
 
             <div className="platform-detail-note">
               <Users size={15} />
