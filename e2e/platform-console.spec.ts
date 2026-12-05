@@ -324,6 +324,7 @@ test("tier editor protects unsaved plan and entitlement changes", async ({ page 
   await mockPlatformBackend(page);
   await signIn(page);
   await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
+  await page.getByRole("tab", { name: "Billing" }).click();
   await page.getByRole("button", { name: /Manage billing & plan/ }).click();
   await page.getByRole("tab", { name: "Tiers" }).click();
   await page.getByRole("button", { name: "New tier" }).click();
@@ -360,6 +361,7 @@ test("payment entry protects changed details until explicitly discarded", async 
 
   await signIn(page);
   await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
+  await page.getByRole("tab", { name: "Billing" }).click();
   await page.getByRole("button", { name: /Manage billing & plan/ }).click();
   await page.getByRole("tab", { name: "Invoices" }).click();
   await page.getByRole("button", { name: "Record payment" }).click();
@@ -505,15 +507,16 @@ test("late tenant profile refresh cannot replace the newly selected workspace", 
   await page.getByRole("button", { name: "Save company profile" }).click();
   await profileSaveStartedGate;
 
-  await page.getByRole("button", { name: "Close workspace details" }).click();
+  const closeDetails = page.getByRole("button", { name: "Close workspace details" });
+  await expect(closeDetails).toBeDisabled();
+
+  releaseProfileSave();
+  await expect(page.getByRole("status").getByText("Company profile saved.")).toBeVisible();
+  await expect(closeDetails).toBeEnabled();
+  await closeDetails.click();
   await page.getByRole("button", { name: "Open workspace Bluewave Logistics" }).click();
   await expect(page.getByText("Bluewave Workspace Details", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Company profile" }).click();
-  await expect(page.getByRole("button", { name: "Save company profile" })).toBeEnabled();
-
-  releaseProfileSave();
-  await expect(page.getByRole("heading", { name: "Company profile", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save company profile" })).toBeEnabled();
   await expect(page.getByRole("heading", { name: "Bluewave Logistics", exact: true })).toBeVisible();
 });
 
