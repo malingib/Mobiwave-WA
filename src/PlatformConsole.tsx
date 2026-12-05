@@ -347,7 +347,11 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
       );
       if (requestId !== membersRequestRef.current || selectedTenantIdRef.current !== tenantId) return;
       if (invokeError || data?.error || data?.ok !== true || !Array.isArray(data?.members)) {
-        throw new Error(data?.error ?? invokeError?.message ?? "Workspace members could not be loaded.");
+        const status = (invokeError as { context?: { status?: number } } | null)?.context?.status;
+        const message = status === 404
+          ? "Member management is not deployed in the connected backend yet. No workspace data was changed."
+          : data?.error ?? invokeError?.message ?? "Workspace members could not be loaded.";
+        throw new Error(message);
       }
       setTenantMembers(data.members as TenantMember[]);
     } catch (cause) {
@@ -396,7 +400,13 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
         }),
         "Updating workspace member",
       );
-      if (invokeError || data?.error || data?.ok !== true) throw new Error(data?.error ?? invokeError?.message ?? "The member action could not be completed.");
+      if (invokeError || data?.error || data?.ok !== true) {
+        const status = (invokeError as { context?: { status?: number } } | null)?.context?.status;
+        const message = status === 404
+          ? "Member management is not deployed in the connected backend yet. No workspace data was changed."
+          : data?.error ?? invokeError?.message ?? "The member action could not be completed.";
+        throw new Error(message);
+      }
       await loadTenantMembers(tenantId);
       setMembersNotice(action === "remove_member"
         ? "Workspace access removed. The MobiWave login and other workspace memberships were retained."
