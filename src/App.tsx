@@ -338,7 +338,7 @@ const navigation: { section: string; items: { label: View; icon: typeof MessageC
     ],
   },
   { section: "Administration", items: [{ label: "Integrations", icon: Settings2 }] },
-  { section: "Developers", items: [{ label: "Developers", icon: Code2 }] },
+  { section: "Developer tools", items: [{ label: "Developers", icon: Code2 }] },
   {
     section: "Account",
     items: [
