@@ -498,8 +498,24 @@ test("integration administration exposes official Meta Cloud API setup and webho
   const customerWebhooks = page.locator("#integration-customer-webhooks");
   await customerWebhooks.locator("summary").click();
   await expect(customerWebhooks.getByText("Advanced: customer event webhooks")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Developer API" })).toHaveCount(0);
 });
 
+test("Developers navigation separates API key management from embedded API documentation", async ({ page }) => {
+  await signIn(page);
+  await navigateTo(page, "Developers");
+  await expect(page).toHaveURL(/\\/dashboard\\/developers$/);
+  await expect(page.getByRole("heading", { name: "Developers", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "API", selected: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Workspace API access" })).toBeVisible();
+  await expect(page.getByLabel("Integration name")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create API key" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "API Docs" }).click();
+  await expect(page.getByRole("tab", { name: "API Docs", selected: true })).toBeVisible();
+  const docs = page.frameLocator('iframe[title="MobiWave Developer API documentation"]');
+  await expect(docs.getByRole("heading", { name: "WhatsApp Developer API" })).toBeVisible();
+});
 
 test("agent role can work in the inbox but cannot access administrative contact, campaign, or integration controls", async ({ page }) => {
   await signIn(page);
