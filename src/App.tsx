@@ -601,6 +601,8 @@ export default function App() {
   const [metaWebhookToken, setMetaWebhookToken] = useState("");
   const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
   const [developerTab, setDeveloperTab] = useState<"api" | "docs">("api");
+  const developerApiTabRef = useRef<HTMLButtonElement>(null);
+  const developerDocsTabRef = useRef<HTMLButtonElement>(null);
   const [apiKeyName, setApiKeyName] = useState("Production integration");
   const [apiKeyScopes, setApiKeyScopes] = useState<string[]>(["messages:send"]);
   const [newApiKey, setNewApiKey] = useState("");
@@ -2751,8 +2753,8 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
       {view === "Developers" && tierFeatureAvailable("api") && <section className="content">
         <PageHeading eyebrow="DEVELOPER WORKSPACE" title="Developers" description="Manage server-side API access and explore the integration reference for this workspace."/>
         <div className="developer-tabs" role="tablist" aria-label="Developer resources">
-          <button type="button" role="tab" id="developers-api-tab" aria-selected={developerTab === "api"} aria-controls="developers-api-panel" className={developerTab === "api" ? "developer-tab active" : "developer-tab"} tabIndex={developerTab === "api" ? 0 : -1} onKeyDown={(event) => { if (event.key === "ArrowRight") { event.preventDefault(); setDeveloperTab("docs"); } }} onClick={() => setDeveloperTab("api")}>API</button>
-          <button type="button" role="tab" id="developers-docs-tab" aria-selected={developerTab === "docs"} aria-controls="developers-docs-panel" className={developerTab === "docs" ? "developer-tab active" : "developer-tab"} tabIndex={developerTab === "docs" ? 0 : -1} onKeyDown={(event) => { if (event.key === "ArrowLeft") { event.preventDefault(); setDeveloperTab("api"); } }} onClick={() => setDeveloperTab("docs")}>API Docs</button>
+          <button ref={developerApiTabRef} type="button" role="tab" id="developers-api-tab" aria-selected={developerTab === "api"} aria-controls="developers-api-panel" className={developerTab === "api" ? "developer-tab active" : "developer-tab"} tabIndex={developerTab === "api" ? 0 : -1} onKeyDown={(event) => { if (event.key === "ArrowRight" || event.key === "End") { event.preventDefault(); setDeveloperTab("docs"); developerDocsTabRef.current?.focus(); } }} onClick={() => setDeveloperTab("api")}>API</button>
+          <button ref={developerDocsTabRef} type="button" role="tab" id="developers-docs-tab" aria-selected={developerTab === "docs"} aria-controls="developers-docs-panel" className={developerTab === "docs" ? "developer-tab active" : "developer-tab"} tabIndex={developerTab === "docs" ? 0 : -1} onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "Home") { event.preventDefault(); setDeveloperTab("api"); developerApiTabRef.current?.focus(); } }} onClick={() => setDeveloperTab("docs")}>API Docs</button>
         </div>
         {developerTab === "api" ? <div role="tabpanel" id="developers-api-panel" aria-labelledby="developers-api-tab">
           <div className="developer-intro"><div><strong>Workspace API access</strong><p>Use business-account-scoped keys for server-to-server integrations. Keep secrets on your backend, never in browser code or public repositories.</p></div><div className="developer-base-url"><span>API base URL</span><code>{PUBLIC_API_BASE_URL}</code><button type="button" className="secondary-button compact" onClick={() => void copyIntegrationValue(PUBLIC_API_BASE_URL, "API base URL")}>Copy</button></div></div>
