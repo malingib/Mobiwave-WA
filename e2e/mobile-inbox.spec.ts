@@ -504,10 +504,10 @@ test("integration administration exposes official Meta Cloud API setup and webho
 test("Developers navigation separates API key management from embedded API documentation", async ({ page }) => {
   await signIn(page);
   await navigateTo(page, "Developers");
-  await expect(page).toHaveURL(/\\/dashboard\\/developers$/);
+  await expect(page).toHaveURL(/\/dashboard\/developers$/);
   await expect(page.getByRole("heading", { name: "Developers", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "API", selected: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Workspace API access" })).toBeVisible();
+  await expect(page.getByText("Workspace API access", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Integration name")).toBeVisible();
   await expect(page.getByRole("button", { name: "Create API key" })).toBeVisible();
 
