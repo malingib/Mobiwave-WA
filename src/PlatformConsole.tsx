@@ -309,6 +309,34 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
     }
   };
 
+  const profileHasUnsavedChanges = Boolean(detail && profileDraft && (
+    profileDraft.name !== (detail.tenant.name || "") ||
+    profileDraft.companyName !== (detail.tenant.company_name || "") ||
+    profileDraft.businessType !== (detail.tenant.business_type || "") ||
+    profileDraft.countryCode !== (detail.tenant.country_code || "") ||
+    profileDraft.website !== (detail.tenant.website || "") ||
+    profileDraft.contactPhone !== (detail.tenant.contact_phone || "")
+  ));
+
+  const confirmDiscardProfileChanges = async () => {
+    if (profileSaving) {
+      setProfileError("Please wait for the company profile save to finish before closing this workspace.");
+      return false;
+    }
+    if (!profileHasUnsavedChanges) return true;
+    return confirm({
+      title: "Discard company profile changes?",
+      description: "You have unsaved changes to this client's company profile. Discarding will leave the saved profile unchanged.",
+      confirmLabel: "Discard changes",
+      cancelLabel: "Continue editing",
+      destructive: true,
+    });
+  };
+
+  const closeTenantDetails = async () => {
+    if (await confirmDiscardProfileChanges()) setSelected(null);
+  };
+
   const updateTenantAdminFlag = async (flag: "demo" | "billing_exempt", nextValue: boolean) => {
     if (!canManage || !selected || !supabase || adminSaving) return;
     const action = flag === "demo" ? "demo designation" : "billing exemption";
@@ -893,7 +921,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
         </footer>
       </main>
 
-      <Modal open={Boolean(selected)} onClose={() => setSelected(null)} labelledBy="platform-detail-title" className="platform-detail">
+      <Modal open={Boolean(selected)} onClose={() => void closeTenantDetails()} labelledBy="platform-detail-title" className="platform-detail">
         {selected && <>
             <div className="modal-head">
               <div className="modal-head-copy">
@@ -902,7 +930,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                 <p>{selected.slug} · Created {formatDate(selected.created_at)}</p>
               </div>
               <div className="modal-head-actions">
-                <button type="button" className="icon-btn" aria-label="Close workspace details" onClick={() => setSelected(null)}>
+                <button type="button" className="icon-btn" aria-label="Close workspace details" disabled={profileSaving} onClick={() => void closeTenantDetails()}>
                   <X size={17} />
                 </button>
               </div>
@@ -1165,9 +1193,12 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                   type="button"
                   className="btn btn-secondary"
                   onClick={() => {
-                    setSelected(null);
-                    setBillingTenantId(selected.tenant_id);
-                    setSection("billing");
+                    void (async () => {
+                      if (!(await confirmDiscardProfileChanges())) return;
+                      setSelected(null);
+                      setBillingTenantId(selected.tenant_id);
+                      setSection("billing");
+                    })();
                   }}
                 >
                   Manage billing &amp; plan <CircleDollarSign size={14} />
@@ -1178,7 +1209,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                   Open client workspace <ArrowUpRight size={14} />
                 </a>
               ) : (
-                <button type="button" className="btn btn-secondary" onClick={() => setSelected(null)}>Close</button>
+                <button type="button" className="btn btn-secondary" disabled={profileSaving} onClick={() => void closeTenantDetails()}>Close</button>
               )}
             </div>
         </>}
