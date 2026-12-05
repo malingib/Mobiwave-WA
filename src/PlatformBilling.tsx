@@ -345,6 +345,7 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
   };
 
   const closeCustomerModal = async () => {
+    if (busy) return;
     const hasChanges = Boolean(customer && (
       customerTier !== (customer.tier_id ?? "") ||
       Boolean(customerStatus && customerStatus !== (customer.subscription_status ?? "")) ||
@@ -661,7 +662,7 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
               )}
             </p>
           </div>
-          <button type="button" className="icon-btn" aria-label="Close client account" onClick={closeCustomerModal}><X size={17} /></button>
+          <button type="button" className="icon-btn" aria-label="Close client account" onClick={closeCustomerModal} disabled={busy}><X size={17} /></button>
           <button
             type="button"
             className="modal-close-overlay"
@@ -800,7 +801,7 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
 
       <Modal open={Boolean(tierForm)} onClose={closeTierForm} labelledBy="billing-tier-title" className="billing-modal">
         {tierForm && <>
-        <div className="modal-head"><div className="modal-head-copy"><div className="eyebrow"><CreditCard size={12} /> BILLING CATALOG</div><h2 id="billing-tier-title">{tierForm.id ? "Edit tier" : "Create tier"}</h2><p>Define plan pricing and any optional assisted-onboarding quote. The quote is never added to a subscription invoice automatically.</p></div><button type="button" className="icon-btn" aria-label="Close tier editor" onClick={closeTierForm}><X size={17} /></button></div>
+        <div className="modal-head"><div className="modal-head-copy"><div className="eyebrow"><CreditCard size={12} /> BILLING CATALOG</div><h2 id="billing-tier-title">{tierForm.id ? "Edit tier" : "Create tier"}</h2><p>Define plan pricing and any optional assisted-onboarding quote. The quote is never added to a subscription invoice automatically.</p></div><button type="button" className="icon-btn" aria-label="Close tier editor" onClick={closeTierForm} disabled={busy}><X size={17} /></button></div>
         <form className="billing-form" onSubmit={saveTier}>
           <div className="form-grid"><div className="field"><label htmlFor="tier-name">Plan name *</label><input id="tier-name" value={tierForm.name} onChange={(event) => setTierForm({ ...tierForm, name: event.target.value, slug: tierForm.id ? tierForm.slug : event.target.value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") })} required maxLength={80} /></div><div className="field"><label htmlFor="tier-slug">Plan URL key *</label><input id="tier-slug" value={tierForm.slug} onChange={(event) => setTierForm({ ...tierForm, slug: event.target.value })} required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={100} /></div></div>
           <div className="field"><label htmlFor="tier-description">Description</label><textarea id="tier-description" value={tierForm.description} onChange={(event) => setTierForm({ ...tierForm, description: event.target.value })} rows={3} maxLength={1000} /></div>
@@ -817,7 +818,7 @@ export default function PlatformBilling({ initialCustomerId, onInitialCustomerHa
 
       <Modal open={Boolean(payInvoice)} onClose={closePaymentModal} labelledBy="billing-payment-title" className="billing-modal">
         {payInvoice && <>
-        <div className="modal-head"><div className="modal-head-copy"><div className="eyebrow"><Banknote size={12} /> PAYMENT ENTRY</div><h2 id="billing-payment-title">Record payment</h2><p>{payInvoice.invoice_number} · balance {money(Number(payInvoice.subtotal_minor) - Number(payInvoice.paid_minor), payInvoice.currency)}</p></div><button type="button" className="icon-btn" aria-label="Close payment entry" onClick={closePaymentModal}><X size={17} /></button></div>
+        <div className="modal-head"><div className="modal-head-copy"><div className="eyebrow"><Banknote size={12} /> PAYMENT ENTRY</div><h2 id="billing-payment-title">Record payment</h2><p>{payInvoice.invoice_number} · balance {money(Number(payInvoice.subtotal_minor) - Number(payInvoice.paid_minor), payInvoice.currency)}</p></div><button type="button" className="icon-btn" aria-label="Close payment entry" onClick={closePaymentModal} disabled={busy}><X size={17} /></button></div>
         <form className="billing-form" onSubmit={recordPayment}><div className="field"><label htmlFor="payment-amount">Amount received *</label><input id="payment-amount" type="number" min="0.01" max={((Number(payInvoice.subtotal_minor) - Number(payInvoice.paid_minor)) / 100).toFixed(2)} step="0.01" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} required /></div><div className="field"><label htmlFor="payment-method">Payment method *</label><select id="payment-method" value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}><option value="mpesa">M-Pesa — recorded externally</option><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="card">Card — recorded externally</option><option value="other">Other</option></select></div><div className="field"><label htmlFor="payment-reference">Receipt / transaction reference</label><input id="payment-reference" value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} maxLength={160} /></div><p className="billing-form-help">This records a payment already received. It does not contact a bank, M-Pesa or card processor.</p><div className="modal-actions"><span className="modal-action-hint">Payment entries cannot be edited or deleted.</span><button type="submit" className="btn btn-primary" disabled={busy}><Check size={14} /> Record payment</button></div></form>
         </>}
       </Modal>
