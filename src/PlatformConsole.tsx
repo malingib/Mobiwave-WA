@@ -1225,7 +1225,18 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                 </button>
               )}
               {selected.is_member ? (
-                <a className="btn btn-primary" href={`/dashboard?tenant=${selected.tenant_id}`}>
+                <a
+                  className="btn btn-primary"
+                  href={`/dashboard?tenant=${selected.tenant_id}`}
+                  onClick={(event) => {
+                    if (!profileHasUnsavedChanges && !profileSaving) return;
+                    event.preventDefault();
+                    const destination = event.currentTarget.href;
+                    void (async () => {
+                      if (await confirmDiscardProfileChanges()) window.location.assign(destination);
+                    })();
+                  }}
+                >
                   Open client workspace <ArrowUpRight size={14} />
                 </a>
               ) : (
