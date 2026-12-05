@@ -111,6 +111,7 @@ Deno.serve(async (request) => {
     }
 
     if (action === "update_role") {
+      if (targetUserId === auth.userId) return json({ error: "You cannot change your own workspace role here." }, 409);
       const nextRole = String(body.role ?? "");
       if (!["admin", "agent", "viewer"].includes(nextRole)) return json({ error: "Choose a valid workspace role." }, 400);
       if (target.role === "owner") return json({ error: "The workspace owner role cannot be changed here." }, 409);
