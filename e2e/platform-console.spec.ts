@@ -320,6 +320,70 @@ test("tenant details confirm before discarding unsaved company profile edits", a
   await expect(opener).toBeFocused();
 });
 
+test("tier editor protects unsaved plan and entitlement changes", async ({ page }) => {
+  await mockPlatformBackend(page);
+  await signIn(page);
+  await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
+  await page.getByRole("button", { name: /Manage billing & plan/ }).click();
+  await page.getByRole("tab", { name: "Tiers" }).click();
+  await page.getByRole("button", { name: "New tier" }).click();
+
+  const planName = page.getByLabel("Plan name *");
+  await planName.fill("Unsaved plan");
+  await page.getByRole("button", { name: "Close tier editor" }).click();
+  await expect(page.getByRole("heading", { name: "Discard tier changes?" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(planName).toHaveValue("Unsaved plan");
+
+  await page.getByRole("button", { name: "Close tier editor" }).click();
+  await page.getByRole("button", { name: "Continue editing" }).click();
+  await expect(planName).toHaveValue("Unsaved plan");
+  await page.getByRole("button", { name: "Close tier editor" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("payment entry protects changed details until explicitly discarded", async ({ page }) => {
+  await mockPlatformBackend(page);
+  let paymentRequests = 0;
+  await page.route("**/rest/v1/rpc/platform_billing_data_with_agreement_dates", async (route) => json(route, {
+    tiers: [],
+    customers: [{ tenant_id: "client-1", name: "Acme Retail", slug: "acme-retail", billing_name: "Acme Retail", billing_email: "billing@acme.test", registration_email: "owner@acme.test", billing_reference: "", billing_address: "", notes: "", tier_id: null, tier_name: null, subscription_status: null, currency: "KES", monthly_price_minor: null, starts_on: null, invoice_count: 1, outstanding_minor: 300000, paid_minor: 0 }],
+    invoices: [{ id: "invoice-1", invoice_number: "MW-2026-0001", tenant_id: "client-1", tenant_name_snapshot: "Acme Retail", customer_name: "Acme Retail", billing_name_snapshot: "Acme Retail", billing_email_snapshot: "billing@acme.test", billing_reference_snapshot: "", billing_address_snapshot: "", currency: "KES", subtotal_minor: 300000, due_on: "2026-12-31", status: "issued", notes: "", issued_at: "2026-12-01T10:00:00.000Z", paid_minor: 0, items: [], payments: [] }],
+  }));
+  await page.route("**/rest/v1/rpc/platform_billing_record_payment", async (route) => {
+    paymentRequests += 1;
+    await json(route, "payment-1");
+  });
+
+  await signIn(page);
+  await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
+  await page.getByRole("button", { name: /Manage billing & plan/ }).click();
+  await page.getByRole("tab", { name: "Invoices" }).click();
+  await page.getByRole("button", { name: "Record payment" }).click();
+  await expect(page.getByLabel("Amount received *")).toHaveValue("3000.00");
+  await page.getByLabel("Payment method *").selectOption("bank_transfer");
+  await page.getByLabel("Receipt / transaction reference").fill("E2E-REF");
+
+  await page.getByRole("button", { name: "Close payment entry" }).click();
+  await expect(page.getByRole("heading", { name: "Discard payment entry?" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(page.getByLabel("Payment method *")).toHaveValue("bank_transfer");
+  await expect(page.getByLabel("Receipt / transaction reference")).toHaveValue("E2E-REF");
+
+  await page.getByRole("button", { name: "Close payment entry" }).click();
+  await page.getByRole("button", { name: "Continue editing" }).click();
+  await expect(page.getByLabel("Receipt / transaction reference")).toHaveValue("E2E-REF");
+  await page.getByRole("button", { name: "Close payment entry" }).click();
+  await page.getByRole("button", { name: "Discard entry" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(paymentRequests).toBe(0);
+});
+
 test("platform owner with a client membership can switch into that client workspace", async ({ page }) => {
   await mockPlatformBackend(page, { memberships: clientMembership });
   await signInToClientWorkspace(page);
