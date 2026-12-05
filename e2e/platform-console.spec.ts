@@ -326,6 +326,9 @@ test("tier editor protects unsaved plan and entitlement changes", async ({ page 
   await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
   await page.getByRole("tab", { name: "Billing" }).click();
   await page.getByRole("button", { name: /Manage billing & plan/ }).click();
+  // The workspace deep-link opens its billing account editor first. Close it
+  // before navigating the billing catalog behind it.
+  await page.getByRole("button", { name: "Close client account" }).click();
   await page.getByRole("tab", { name: "Tiers" }).click();
   await page.getByRole("button", { name: "New tier" }).click();
 
@@ -363,6 +366,9 @@ test("payment entry protects changed details until explicitly discarded", async 
   await page.getByRole("button", { name: "Open workspace Acme Retail" }).click();
   await page.getByRole("tab", { name: "Billing" }).click();
   await page.getByRole("button", { name: /Manage billing & plan/ }).click();
+  // The workspace deep-link opens its billing account editor first. Close it
+  // before navigating the invoice list behind it.
+  await page.getByRole("button", { name: "Close client account" }).click();
   await page.getByRole("tab", { name: "Invoices" }).click();
   await page.getByRole("button", { name: "Record payment" }).click();
   await expect(page.getByLabel("Amount received *")).toHaveValue("3000.00");
