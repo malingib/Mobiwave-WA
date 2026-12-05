@@ -280,6 +280,34 @@ test("platform owner can edit tenant company profile and audited account designa
   await expect(page.getByText("set billing exemption")).toBeVisible();
 });
 
+test("tenant details confirm before discarding unsaved company profile edits", async ({ page }) => {
+  await mockPlatformBackend(page);
+  await signIn(page);
+
+  const opener = page.getByRole("button", { name: "Open workspace Acme Retail" });
+  await opener.click();
+  await page.getByRole("tab", { name: "Company profile" }).click();
+  const companyName = page.getByLabel("Legal / company name");
+  await companyName.fill("Acme Changes Not Saved");
+
+  await page.getByRole("button", { name: "Close workspace details" }).click();
+  await expect(page.getByRole("heading", { name: "Discard company profile changes?" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(companyName).toHaveValue("Acme Changes Not Saved");
+
+  await page.getByRole("button", { name: "Close workspace details" }).click();
+  await page.getByRole("button", { name: "Continue editing" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(companyName).toHaveValue("Acme Changes Not Saved");
+
+  await page.getByRole("button", { name: "Close workspace details" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
 test("platform owner with a client membership can switch into that client workspace", async ({ page }) => {
   await mockPlatformBackend(page, { memberships: clientMembership });
   await signInToClientWorkspace(page);
