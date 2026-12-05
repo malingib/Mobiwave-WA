@@ -46,6 +46,8 @@ type PlatformTenant = {
   is_member: boolean;
 };
 
+type TenantMember = { user_id: string; role: string; name: string; email: string; created_at: string; last_sign_in_at: string | null; pending: boolean };
+
 type TenantProfileDraft = {
   name: string; companyName: string; businessType: string; countryCode: string; website: string; contactPhone: string;
 };
@@ -210,13 +212,18 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
   const [detail, setDetail] = useState<TenantDetail | null>(null);
   const [detailError, setDetailError] = useState("");
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailTab, setDetailTab] = useState<"overview" | "integration" | "billing" | "activity" | "profile" | "admin">("overview");
+  const [detailTab, setDetailTab] = useState<"overview" | "integration" | "billing" | "activity" | "profile" | "admin" | "members">("overview");
   const [profileDraft, setProfileDraft] = useState<TenantProfileDraft | null>(null);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [profileSuccess, setProfileSuccess] = useState("");
   const [adminSaving, setAdminSaving] = useState(false);
   const [adminError, setAdminError] = useState("");
+  const [tenantMembers, setTenantMembers] = useState<TenantMember[]>([]);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [membersError, setMembersError] = useState("");
+  const [membersNotice, setMembersNotice] = useState("");
+  const [memberActionBusy, setMemberActionBusy] = useState("");
   const [navOpen, setNavOpen] = useState(false);
   const [section, setSection] = useState<PlatformSection>("clients");
   const [health, setHealth] = useState<SystemHealth | null>(null);
@@ -235,6 +242,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
   const auditRequestRef = useRef(0);
   const profileMutationRequestRef = useRef(0);
   const adminMutationRequestRef = useRef(0);
+  const membersRequestRef = useRef(0);
 
   useEffect(() => {
     if (!detail) { setProfileDraft(null); return; }
@@ -248,6 +256,9 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
     });
     setProfileError("");
     setAdminError("");
+    setTenantMembers([]);
+    setMembersError("");
+    setMembersNotice("");
   }, [detail]);
 
   useEffect(() => {
@@ -255,6 +266,10 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
     // workspace's controls busy or clear a newer mutation's busy state.
     profileMutationRequestRef.current += 1;
     adminMutationRequestRef.current += 1;
+    membersRequestRef.current += 1;
+    setTenantMembers([]);
+    setMembersLoading(false);
+    setMemberActionBusy("");
     setProfileSaving(false);
     setAdminSaving(false);
     setProfileSuccess("");
@@ -318,6 +333,82 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
     profileDraft.contactPhone !== (detail.tenant.contact_phone || "") ? "Contact phone" : null,
   ].filter((field): field is string => Boolean(field)) : [];
   const profileHasUnsavedChanges = profileChangedFields.length > 0;
+
+  const loadTenantMembers = useCallback(async (tenantId: string) => {
+    if (!supabase) { setMembersError("Supabase is not configured for this deployment."); return; }
+    const requestId = ++membersRequestRef.current;
+    setMembersLoading(true);
+    setMembersError("");
+    setMembersNotice("");
+    try {
+      const { data, error: invokeError } = await withTimeout(
+        supabase.functions.invoke("platform-client-management", { body: { action: "list_members", tenant_id: tenantId } }),
+        "Loading workspace members",
+      );
+      if (requestId !== membersRequestRef.current || selectedTenantIdRef.current !== tenantId) return;
+      if (invokeError || data?.error || data?.ok !== true || !Array.isArray(data?.members)) {
+        throw new Error(data?.error ?? invokeError?.message ?? "Workspace members could not be loaded.");
+      }
+      setTenantMembers(data.members as TenantMember[]);
+    } catch (cause) {
+      if (requestId === membersRequestRef.current && selectedTenantIdRef.current === tenantId) {
+        setMembersError(cause instanceof Error ? cause.message : "Workspace members could not be loaded.");
+        setTenantMembers([]);
+      }
+    } finally {
+      if (requestId === membersRequestRef.current) setMembersLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!selected || detailTab !== "members" || !canManage) return;
+    void loadTenantMembers(selected.tenant_id);
+  }, [selected?.tenant_id, detailTab, canManage, loadTenantMembers]);
+
+  const manageTenantMember = async (member: TenantMember, action: "remove_member" | "request_password_reset" | "update_role", nextRole?: string) => {
+    if (!canManage || !selected || !supabase || memberActionBusy) return;
+    const tenantId = selected.tenant_id;
+    const title = action === "remove_member" ? "Remove workspace access?"
+      : action === "request_password_reset" ? "Send password-reset email?"
+      : "Change workspace role?";
+    const description = action === "remove_member"
+      ? "This removes this person's access to this workspace only. Their MobiWave login and memberships in other workspaces will remain unchanged."
+      : action === "request_password_reset"
+        ? "A secure recovery link will be sent to the member's registered email. Passwords are never viewed or set by MobiWave staff. The login is shared across all workspaces."
+        : `Change ${member.name}'s role from ${roleLabel(member.role)} to ${roleLabel(nextRole ?? member.role)}?`;
+    const confirmed = await confirm({
+      title,
+      description,
+      confirmLabel: action === "remove_member" ? "Remove access" : action === "request_password_reset" ? "Send reset email" : "Update role",
+      cancelLabel: "Cancel",
+      destructive: action === "remove_member",
+    });
+    if (!confirmed || selectedTenantIdRef.current !== tenantId) return;
+
+    const busyKey = member.user_id + ":" + action;
+    setMemberActionBusy(busyKey);
+    setMembersError("");
+    setMembersNotice("");
+    try {
+      const { data, error: invokeError } = await withTimeout(
+        supabase.functions.invoke("platform-client-management", {
+          body: { action, tenant_id: tenantId, user_id: member.user_id, ...(nextRole ? { role: nextRole } : {}) },
+        }),
+        "Updating workspace member",
+      );
+      if (invokeError || data?.error || data?.ok !== true) throw new Error(data?.error ?? invokeError?.message ?? "The member action could not be completed.");
+      setMembersNotice(action === "remove_member"
+        ? "Workspace access removed. The MobiWave login and other workspace memberships were retained."
+        : action === "request_password_reset"
+          ? "Password-reset email requested. The member will receive a secure recovery link."
+          : "Workspace role updated.");
+      await loadTenantMembers(tenantId);
+    } catch (cause) {
+      if (selectedTenantIdRef.current === tenantId) setMembersError(cause instanceof Error ? cause.message : "The member action could not be completed.");
+    } finally {
+      if (selectedTenantIdRef.current === tenantId) setMemberActionBusy("");
+    }
+  };
 
   const confirmDiscardProfileChanges = async () => {
     if (profileSaving) {
@@ -957,7 +1048,7 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
               {([
                 ["overview", "Overview"],
                 ["integration", "Integrations"],
-                ...(canManage ? [["profile", "Company profile"] as const, ["billing", "Billing"] as const, ["admin", "Administration"] as const] : []),
+                ...(canManage ? [["profile", "Company profile"] as const, ["members", "Members"] as const, ["billing", "Billing"] as const, ["admin", "Administration"] as const] : []),
                 ["activity", "Activity"],
               ] as const).map(([tab, label]) => (
                 <button
@@ -1048,6 +1139,54 @@ export default function PlatformConsole({ user, role, hasClientWorkspace, client
                       </button>
                     </div>
                   </form>
+                )}
+                {detailTab === "members" && canManage && (
+                  <section className="platform-detail-section platform-members-section">
+                    <div className="platform-members-heading">
+                      <div>
+                        <h3>Workspace members</h3>
+                        <p className="platform-detail-help">Manage access to this client workspace. Removing a member does not delete their MobiWave login or other workspace memberships.</p>
+                      </div>
+                      <button type="button" className="btn btn-secondary" onClick={() => void loadTenantMembers(selected.tenant_id)} disabled={membersLoading || Boolean(memberActionBusy)}>
+                        <RefreshCw size={14} className={membersLoading ? "spin" : ""} /> Refresh
+                      </button>
+                    </div>
+                    <p className="platform-members-security-note"><ShieldCheck size={14} /> Password resets send a secure recovery email. MobiWave staff never view or set a member's password.</p>
+                    {membersError && <div className="inline-notice" role="alert">{membersError}</div>}
+                    {membersNotice && <div className="notice success" role="status">{membersNotice}</div>}
+                    {membersLoading ? (
+                      <p className="platform-detail-loading"><LoaderCircle size={15} className="spin" /> Loading workspace members…</p>
+                    ) : tenantMembers.length === 0 ? (
+                      <p className="platform-detail-empty">No workspace members were returned.</p>
+                    ) : tenantMembers.map((member) => (
+                      <div className="platform-member-row" key={member.user_id}>
+                        <div className="platform-member-identity">
+                          <strong>{member.name || "Workspace member"}</strong>
+                          <span>{member.email || "No email identity"}</span>
+                          <small>{member.pending ? "Invitation pending" : "Joined " + formatDate(member.created_at)} · Last sign-in {formatDateTime(member.last_sign_in_at)}</small>
+                        </div>
+                        <div className="platform-member-controls">
+                          <select
+                            aria-label={"Role for " + (member.name || member.email)}
+                            value={member.role}
+                            disabled={Boolean(memberActionBusy) || member.role === "owner"}
+                            onChange={(event) => void manageTenantMember(member, "update_role", event.target.value)}
+                          >
+                            {member.role === "owner" && <option value="owner">Owner</option>}
+                            <option value="admin">Admin</option>
+                            <option value="agent">Agent</option>
+                            <option value="viewer">Viewer</option>
+                          </select>
+                          <button type="button" className="btn btn-secondary" onClick={() => void manageTenantMember(member, "request_password_reset")} disabled={Boolean(memberActionBusy) || !member.email}>
+                            Send reset link
+                          </button>
+                          <button type="button" className="btn btn-secondary" onClick={() => void manageTenantMember(member, "remove_member")} disabled={Boolean(memberActionBusy) || member.role === "owner"}>
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </section>
                 )}
                 {detailTab === "admin" && canManage && (
                   <section className="platform-detail-section">
