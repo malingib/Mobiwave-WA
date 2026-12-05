@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import {
-  Activity, ArrowLeft, ArrowUpRight, Bell, Check, ChevronDown, CreditCard,
+  Activity, ArrowLeft, ArrowUpRight, Bell, Check, ChevronDown, Code2, CreditCard,
   LayoutDashboard, LogOut, MessageCircle, Menu, Plus, RefreshCw, Search,
   Send, Settings2, ShieldCheck, Trash2, Users, UserRound, Settings as SettingsIcon, X, Zap, LoaderCircle, Eye, EyeOff, LockKeyhole, Mail, FileText,
   Download, FileImage, FileVideo, FileAudio, FileSpreadsheet, FileArchive, File as FileIcon, AlertCircle, Paperclip, PanelLeftClose, PanelLeftOpen,
@@ -36,10 +36,10 @@ const PUBLIC_APP_ORIGIN = "https://wap.mobiwave.co.ke";
 const PUBLIC_API_BASE_URL = `${PUBLIC_APP_ORIGIN}/api/v1`;
 const META_WEBHOOK_CALLBACK_URL = `${PUBLIC_APP_ORIGIN}/api/webhooks/whatsapp`;
 
-type View = "Overview" | "Inbox" | "Contacts" | "Templates" | "Campaigns" | "Alerts" | "Integrations" | "Billing" | "Team" | "Usage" | "Profile" | "Settings";
+type View = "Overview" | "Inbox" | "Contacts" | "Templates" | "Campaigns" | "Alerts" | "Integrations" | "Developers" | "Billing" | "Team" | "Usage" | "Profile" | "Settings";
 type TierFeature = "inbox" | "contacts" | "templates" | "campaigns" | "api" | "webhooks";
 const viewTierFeature: Partial<Record<View, TierFeature>> = {
-  Inbox: "inbox", Contacts: "contacts", Templates: "templates", Campaigns: "campaigns",
+  Inbox: "inbox", Contacts: "contacts", Templates: "templates", Campaigns: "campaigns", Developers: "api",
 };
 type Tenant = { id: string; name: string; slug: string; role: string };
 type TenantPlan = {
@@ -312,6 +312,7 @@ const VIEW_PATHS: Record<View, string> = {
   Campaigns: "/dashboard/campaigns",
   Alerts: "/dashboard/alerts",
   Integrations: "/dashboard/integrations",
+  Developers: "/dashboard/developers",
   Billing: "/dashboard/billing",
   Team: "/dashboard/team",
   Usage: "/dashboard/usage",
@@ -337,6 +338,7 @@ const navigation: { section: string; items: { label: View; icon: typeof MessageC
     ],
   },
   { section: "Administration", items: [{ label: "Integrations", icon: Settings2 }] },
+  { section: "Developers", items: [{ label: "Developers", icon: Code2 }] },
   {
     section: "Account",
     items: [
@@ -598,6 +600,7 @@ export default function App() {
   const [metaStatus, setMetaStatus] = useState<any>(null);
   const [metaWebhookToken, setMetaWebhookToken] = useState("");
   const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
+  const [developerTab, setDeveloperTab] = useState<"api" | "docs">("api");
   const [apiKeyName, setApiKeyName] = useState("Production integration");
   const [apiKeyScopes, setApiKeyScopes] = useState<string[]>(["messages:send"]);
   const [newApiKey, setNewApiKey] = useState("");
@@ -2651,7 +2654,6 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
           {[
             { label: "WhatsApp number", value: metaStatus?.enabled && metaStatus?.verified ? "Connected" : metaStatus?.verified ? "Verify token" : "Not connected", hint: metaStatus?.display_phone_number || "Official Meta Cloud API", tone: metaStatus?.enabled && metaStatus?.verified ? "success" : "warning", href: "#integration-connection" },
             { label: "Approved templates", value: String(approvedTemplates.length), hint: `${templates.length} synced from Meta`, tone: approvedTemplates.length ? "success" : "warning", href: "#integration-connection" },
-            ...(tierFeatureAvailable("api") ? [{ label: "Active API keys", value: String(apiKeys.filter((key) => !key.revoked_at).length), hint: "Workspace-scoped server access", tone: apiKeys.some((key) => !key.revoked_at) ? "success" : "neutral", href: "#integration-api" }] : []),
             ...(tierFeatureAvailable("webhooks") ? [{ label: "Customer webhooks", value: String(webhooks.filter((webhook) => webhook.enabled).length), hint: `${webhooks.length} endpoint(s) configured`, tone: webhooks.some((webhook) => webhook.enabled) ? "success" : "neutral", href: "#integration-customer-webhooks" }] : []),
           ].map((card) => (
             <a className={"integration-health-card is-" + card.tone} href={card.href} key={card.label}>
@@ -2734,17 +2736,7 @@ VITE_SUPABASE_ANON_KEY=your-publishable-key`}</pre><a className="btn btn-primary
           </ol>
           <p className="muted small">Webhook verification uses the Meta App Secret saved in this business account's WhatsApp connection. Each client account keeps its own app secret alongside its own access token and webhook verification token.</p>
         </div>
-        {tierFeatureAvailable("api") && <div className="panel form-panel" id="integration-api">
-          <h2>Developer API</h2><p className="muted small">Use business-account-scoped keys for server-to-server integrations. Never put API keys in browser code or public repositories.</p><p className="muted small">API base URL: <code>{PUBLIC_API_BASE_URL}</code> · <a href="/api-docs/" target="_blank" rel="noreferrer">Read API documentation and code examples <ArrowUpRight size={13}/></a></p>
-          {isAdmin&&<form onSubmit={createApiKey} className="api-key-create"><div className="field"><label htmlFor="api-key-name">Integration name</label><input id="api-key-name" value={apiKeyName} onChange={(e)=>setApiKeyName(e.target.value)} required minLength={2} maxLength={120}/></div><div className="field"><label>Permissions</label><div className="webhook-event-options">{[["messages:send","Send messages"],["messages:read","Read messages"],["contacts:read","Read contacts"],["contacts:write","Manage contacts and consent"],["templates:read","Read templates"],["campaigns:read","Read campaigns"],["campaigns:write","Create and control campaigns"]].map(([scope,label])=><label key={scope} className="checkbox-line"><input type="checkbox" checked={apiKeyScopes.includes(scope)} onChange={(e)=>setApiKeyScopes(current=>e.target.checked?[...current,scope]:current.filter(item=>item!==scope))}/>{label}</label>)}</div><small className="muted small">Grant only the permissions this integration needs.</small></div><button className="primary-button" disabled={busy || apiKeyScopes.length===0}><Plus size={15}/> Create API key</button></form>}
-          {newApiKey&&<div className="new-key-box"><strong>Copy your new key now</strong><code>{newApiKey}</code>{newApiKeyClientId&&<><small>Client ID</small><code>{newApiKeyClientId}</code></>}<button className="secondary-button" onClick={()=>void copyApiKey()}>Copy key</button><small>The secret will not be shown again. Store it securely on your server.</small></div>}
-          <div className="api-key-list">{apiKeys.length===0?<p className="muted small">No API keys created.</p>:apiKeys.map(key=><div className="api-key-row" key={key.id}><div><strong>{key.name}</strong><code>{key.key_prefix}…</code><small>{key.client_id ? key.client_id+" · " : ""}Created {new Date(key.created_at).toLocaleDateString()} · {key.scopes?.length ? "Scopes: "+key.scopes.join(", ")+" · " : ""}{key.last_used_at?"Last used "+new Date(key.last_used_at).toLocaleString():"Not used yet"}{key.expires_at?" · Expires "+new Date(key.expires_at).toLocaleDateString():""}</small></div><Status status={key.revoked_at?"revoked":"active"}/>{isAdmin&&!key.revoked_at&&<button className="secondary-button compact" onClick={()=>void revokeApiKey(key)}>Revoke</button>}</div>)}</div>
-          <div className="api-example"><strong>Send an approved template (API v1)</strong><pre>{`POST ${PUBLIC_API_BASE_URL}/messages
-Authorization: Bearer YOUR_MOBIWAVE_API_KEY
-Idempotency-Key: YOUR_UNIQUE_REQUEST_KEY
-Content-Type: application/json
-{"to":"+2547XXXXXXXX","type":"template","template":{"name":"approved_template","language":"en","parameters":[]}}`}</pre><small className="muted small">Use the MobiWave endpoint above. Direct Supabase function URLs are not a supported integration surface.</small></div>
-        </div>}
+
         {tierFeatureAvailable("webhooks") && <details className="panel form-panel" id="integration-customer-webhooks">
           <summary><strong>Advanced: customer event webhooks</strong><span className="muted small"> Send MobiWave events to your own HTTPS endpoints</span></summary>
           <p className="muted small">This is separate from the Meta callback above. Customer webhooks send signed MobiWave events to your server; they do not receive Meta's inbound WhatsApp webhook.</p>
@@ -2755,6 +2747,30 @@ Content-Type: application/json
           <div className="api-key-list">{webhookDeliveries.length===0?<p className="muted small">No webhook deliveries yet. Use Send test to validate an endpoint.</p>:webhookDeliveries.map(delivery=><div className="api-key-row" key={delivery.id}><div><strong>{delivery.event_type}</strong><small>{new Date(delivery.created_at).toLocaleString()} · Attempt {delivery.attempt_count}{delivery.response_status?" · HTTP "+delivery.response_status:""}</small>{delivery.last_error&&<small className="error-text">{delivery.last_error}</small>}</div><Status status={delivery.status}/>{isAdmin&&["failed","dead"].includes(delivery.status)&&<button className="secondary-button compact" onClick={()=>void retryWebhookDelivery(delivery)} disabled={busy}>Retry</button>}</div>)}</div>
           <div className="muted small">Signatures use HMAC-SHA256 over the exact raw JSON body. Use X-MobiWave-Delivery for idempotency.</div>
         </details>}
+      </section>}
+      {view === "Developers" && tierFeatureAvailable("api") && <section className="content">
+        <PageHeading eyebrow="DEVELOPER WORKSPACE" title="Developers" description="Manage server-side API access and explore the integration reference for this workspace."/>
+        <div className="developer-tabs" role="tablist" aria-label="Developer resources">
+          <button type="button" role="tab" id="developers-api-tab" aria-selected={developerTab === "api"} aria-controls="developers-api-panel" className={developerTab === "api" ? "developer-tab active" : "developer-tab"} onClick={() => setDeveloperTab("api")}>API</button>
+          <button type="button" role="tab" id="developers-docs-tab" aria-selected={developerTab === "docs"} aria-controls="developers-docs-panel" className={developerTab === "docs" ? "developer-tab active" : "developer-tab"} onClick={() => setDeveloperTab("docs")}>API Docs</button>
+        </div>
+        {developerTab === "api" ? <div role="tabpanel" id="developers-api-panel" aria-labelledby="developers-api-tab">
+          <div className="developer-intro"><div><strong>Workspace API access</strong><p>Use business-account-scoped keys for server-to-server integrations. Keep secrets on your backend, never in browser code or public repositories.</p></div><div className="developer-base-url"><span>API base URL</span><code>{PUBLIC_API_BASE_URL}</code><button type="button" className="secondary-button compact" onClick={() => void copyIntegrationValue(PUBLIC_API_BASE_URL, "API base URL")}>Copy</button></div></div>
+                  {tierFeatureAvailable("api") && <div className="panel form-panel" id="integration-api">
+          <h2>Developer API</h2><p className="muted small">Use business-account-scoped keys for server-to-server integrations. Never put API keys in browser code or public repositories.</p><p className="muted small">API base URL: <code>{PUBLIC_API_BASE_URL}</code> · <a href="/api-docs/" target="_blank" rel="noreferrer">Read API documentation and code examples <ArrowUpRight size={13}/></a></p>
+          {isAdmin&&<form onSubmit={createApiKey} className="api-key-create"><div className="field"><label htmlFor="api-key-name">Integration name</label><input id="api-key-name" value={apiKeyName} onChange={(e)=>setApiKeyName(e.target.value)} required minLength={2} maxLength={120}/></div><div className="field"><label>Permissions</label><div className="webhook-event-options">{[["messages:send","Send messages"],["messages:read","Read messages"],["contacts:read","Read contacts"],["contacts:write","Manage contacts and consent"],["templates:read","Read templates"],["campaigns:read","Read campaigns"],["campaigns:write","Create and control campaigns"]].map(([scope,label])=><label key={scope} className="checkbox-line"><input type="checkbox" checked={apiKeyScopes.includes(scope)} onChange={(e)=>setApiKeyScopes(current=>e.target.checked?[...current,scope]:current.filter(item=>item!==scope))}/>{label}</label>)}</div><small className="muted small">Grant only the permissions this integration needs.</small></div><button className="primary-button" disabled={busy || apiKeyScopes.length===0}><Plus size={15}/> Create API key</button></form>}
+          {newApiKey&&<div className="new-key-box"><strong>Copy your new key now</strong><code>{newApiKey}</code>{newApiKeyClientId&&<><small>Client ID</small><code>{newApiKeyClientId}</code></>}<button className="secondary-button" onClick={()=>void copyApiKey()}>Copy key</button><small>The secret will not be shown again. Store it securely on your server.</small></div>}
+          <div className="api-key-list">{apiKeys.length===0?<p className="muted small">No API keys created.</p>:apiKeys.map(key=><div className="api-key-row" key={key.id}><div><strong>{key.name}</strong><code>{key.key_prefix}…</code><small>{key.client_id ? key.client_id+" · " : ""}Created {new Date(key.created_at).toLocaleDateString()} · {key.scopes?.length ? "Scopes: "+key.scopes.join(", ")+" · " : ""}{key.last_used_at?"Last used "+new Date(key.last_used_at).toLocaleString():"Not used yet"}{key.expires_at?" · Expires "+new Date(key.expires_at).toLocaleDateString():""}</small></div><Status status={key.revoked_at?"revoked":"active"}/>{isAdmin&&!key.revoked_at&&<button className="secondary-button compact" onClick={()=>void revokeApiKey(key)}>Revoke</button>}</div>)}</div>
+          <div className="api-example"><strong>Send an approved template (API v1)</strong><pre>{`POST ${PUBLIC_API_BASE_URL}/messages
+Authorization: Bearer YOUR_MOBIWAVE_API_KEY
+Idempotency-Key: YOUR_UNIQUE_REQUEST_KEY
+Content-Type: application/json
+{"to":"+2547XXXXXXXX","type":"template","template":{"name":"approved_template","language":"en","parameters":[]}}`}</pre><small className="muted small">Use the MobiWave endpoint above. Direct Supabase function URLs are not a supported integration surface.</small></div>
+        </div>}
+        </div> : <div role="tabpanel" id="developers-docs-panel" aria-labelledby="developers-docs-tab" className="developer-docs-panel">
+          <div className="developer-docs-toolbar"><div><strong>MobiWave API v1 reference</strong><p>Authentication, endpoints, request examples and delivery behaviour.</p></div><a className="secondary-button compact" href="/api-docs/" target="_blank" rel="noreferrer">Open separately <ArrowUpRight size={13}/></a></div>
+          <iframe className="developer-docs-frame" src="/api-docs/" title="MobiWave Developer API documentation" loading="lazy" referrerPolicy="strict-origin-when-cross-origin"/>
+        </div>}
       </section>}
       {view === "Profile" && <section className="content"><PageHeading eyebrow="ACCOUNT" title="Your profile" description="Manage your profile name and update your sign-in password."/>
         <div className="account-banner">
