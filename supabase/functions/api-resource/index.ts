@@ -223,7 +223,25 @@ Deno.serve(async (request) => {
       const { data: contact, error: contactError } = await admin.from("contacts").select("id,consent_status").eq("tenant_id", tenantId).eq("phone_e164", body.to).maybeSingle();
       if (contactError) throw contactError;
       if (!contact) return fail(404, "CONTACT_NOT_FOUND", "Recipient must exist in this workspace's contacts.");
-      if (contact.consent_status !== "opted_in") return fail(403, "CONSENT_REQUIRED", "The recipient must have recorded opt-in consent before API messaging.");
+      if (contact.consent_status === "opted_out") return fail(403, "CONSENT_REQUIRED", "The recipient has opted out and cannot receive API messages.");
+      if (contact.consent_status !== "opted_in") {
+        // A customer-initiated service conversation is distinct from marketing
+        // consent. Permit only free-form text replies inside the 24-hour window
+        // opened by a persisted inbound WhatsApp message; templates and media
+        // still require explicit recorded opt-in.
+        if (type !== "text") return fail(403, "CONSENT_REQUIRED", "The recipient must have recorded opt-in consent for templates and outbound media.");
+        const { data: conversation, error: conversationError } = await admin.from("conversations")
+          .select("id").eq("tenant_id", tenantId).eq("contact_id", contact.id).maybeSingle();
+        if (conversationError) throw conversationError;
+        if (!conversation) return fail(403, "SERVICE_WINDOW_CLOSED", "A customer-initiated WhatsApp conversation is required before a service reply.");
+        const serviceWindowStart = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        const { data: recentInbound, error: inboundError } = await admin.from("messages")
+          .select("id").eq("tenant_id", tenantId).eq("conversation_id", conversation.id)
+          .eq("direction", "inbound").gte("created_at", serviceWindowStart)
+          .order("created_at", { ascending: false }).limit(1).maybeSingle();
+        if (inboundError) throw inboundError;
+        if (!recentInbound) return fail(403, "SERVICE_WINDOW_CLOSED", "Free-form text replies are allowed only within 24 hours of the customer's latest inbound message.");
+      }
       const internalToken = Deno.env.get("INTERNAL_FUNCTION_TOKEN");
       if (!internalToken) return fail(503, "MESSAGING_NOT_CONFIGURED", "The messaging service is not available for API requests.");
       const outbound: Record<string, unknown> = { tenant_id: tenantId, to: body.to, type };
