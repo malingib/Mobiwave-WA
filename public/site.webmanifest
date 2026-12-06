@@ -7,5 +7,5 @@
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#0B2345",
-  "icons": [{"src": "/branding/mobiwave-wa-symbol.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }
