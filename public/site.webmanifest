@@ -6,13 +6,6 @@
   "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#08A99D",
-  "icons": [
-    {
-      "src": "/branding/mobiwave-wa-symbol.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
+  "theme_color": "#0B2345",
+  "icons": [{"src": "/branding/mobiwave-wa-symbol.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]
 }
