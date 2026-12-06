@@ -49,7 +49,7 @@ Use an idempotency key for every message submission. It must contain 8–200 cha
 
 `POST /messages`
 
-The unified endpoint accepts `template`, `otp`, `text`, `image`, `document`, `audio`, and `video` message types. All recipients must exist in the workspace contact list and have recorded opt-in consent. Free-form text and media are allowed only inside Meta's 24-hour customer-service window. Template messages require an approved template.
+The unified endpoint accepts `template`, `otp`, `text`, `image`, `document`, `audio`, and `video` message types. All recipients must exist in the workspace contact list. Templates, OTP and outbound media require recorded opt-in consent. A free-form `text` reply may also be sent to a contact with unknown consent status when the contact has sent an inbound WhatsApp message within the previous 24 hours. This is a customer-initiated service reply, not marketing consent. Opted-out contacts are always blocked. Meta's 24-hour customer-service window still applies.
 
 Template:
 
